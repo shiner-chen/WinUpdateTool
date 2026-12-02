@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ADLINK 工控机维护工具 - Web UI</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #0066cc;
+            --primary-hover: #0052a3;
+            --success: #28a745;
+            --warning: #ffc107;
+            --danger: #dc3545;
+            --bg-main: #f5f7fa;
+            --bg-card: #ffffff;
+            --text-primary: #2c3e50;
+            --text-secondary: #6c757d;
+            --border: #dee2e6;
+            --shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg-main);
+            color: var(--text-primary);
+            line-height: 1.6;
+        }
+
+        /* ... 复用之前的 CSS 样式 ... */
+        .app { display: flex; height: 100vh; }
+        .sidebar { width: 220px; background: var(--bg-card); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+        .logo { padding: 24px 20px; border-bottom: 1px solid var(--border); }
+        .logo h1 { font-size: 18px; color: var(--primary); font-weight: 600; }
+        .logo p { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+        .nav { flex: 1; padding: 16px 0; }
+        .nav-item { display: flex; align-items: center; padding: 12px 20px; cursor: pointer; transition: all 0.2s; color: var(--text-primary); text-decoration: none; border-left: 3px solid transparent; }
+        .nav-item:hover { background: var(--bg-main); }
+        .nav-item.active { background: var(--bg-main); border-left-color: var(--primary); color: var(--primary); font-weight: 500; }
+        .nav-icon { margin-right: 12px; font-size: 18px; }
+        .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .header { background: var(--bg-card); border-bottom: 1px solid var(--border); padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; }
+        .header h2 { font-size: 20px; font-weight: 600; }
+        .system-info { display: flex; gap: 24px; font-size: 13px; color: var(--text-secondary); }
+        .content { flex: 1; overflow-y: auto; padding: 24px; }
+        .card { background: var(--bg-card); border-radius: 8px; box-shadow: var(--shadow); padding: 24px; margin-bottom: 20px; }
+        .card-title { font-size: 16px; font-weight: 600; margin-bottom: 16px; }
+        .status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+        .status-item { background: var(--bg-card); border-radius: 8px; box-shadow: var(--shadow); padding: 20px; display: flex; align-items: center; gap: 16px; }
+        .status-icon { width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; }
+        .status-icon.success { background: rgba(40, 167, 69, 0.1); color: var(--success); }
+        .status-icon.warning { background: rgba(255, 193, 7, 0.1); color: var(--warning); }
+        .status-icon.info { background: rgba(0, 102, 204, 0.1); color: var(--primary); }
+        .status-info h3 { font-size: 14px; color: var(--text-secondary); font-weight: 500; }
+        .status-info p { font-size: 18px; font-weight: 600; }
+        .optimize-section { text-align: center; padding: 40px 20px; }
+        .btn-optimize { background: linear-gradient(135deg, var(--primary), #0052a3); color: white; border: none; padding: 16px 48px; font-size: 16px; border-radius: 8px; cursor: pointer; transition: all 0.3s; font-weight: 600; box-shadow: 0 4px 12px rgba(0, 102, 204, 0.3); }
+        .btn-optimize:hover { transform: translateY(-2px); }
+        .progress-section { margin-top: 24px; }
+        .progress-info { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 14px; }
+        .progress-bar-container { height: 8px; background: #e9ecef; border-radius: 4px; overflow: hidden; }
+        .progress-bar { height: 100%; background: linear-gradient(90deg, var(--primary), #0052a3); transition: width 0.3s; border-radius: 4px; }
+        .log-container { background: #1e1e1e; color: #d4d4d4; border-radius: 6px; padding: 16px; height: 200px; overflow-y: auto; font-family: 'Consolas', 'Monaco', monospace; font-size: 13px; line-height: 1.6; }
+        .log-entry { margin-bottom: 4px; }
+        .log-entry.info { color: #4fc3f7; }
+        .log-entry.success { color: #81c784; }
+        .log-entry.warning { color: #ffb74d; }
+        .log-entry.error { color: #e57373; }
+        .btn-group { display: flex; gap: 12px; margin-top: 24px; }
+        .btn { padding: 10px 24px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500; transition: all 0.2s; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-hover); }
+        .btn-secondary { background: white; color: var(--text-primary); border: 1px solid var(--border); }
+        .btn-secondary:hover { background: var(--bg-main); }
+        .page { display: none; }
+        .page.active { display: block; }
+        .api-status { position: fixed; bottom: 20px; right: 20px; padding: 12px 20px; background: var(--bg-card); border-radius: 8px; box-shadow: var(--shadow); font-size: 13px; display: flex; align-items: center; gap: 8px; }
+        .api-status-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--success); animation: pulse 2s infinite; }
+        .api-status-dot.disconnected { background: var(--danger); animation: none; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        .loading { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.6s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <div class="sidebar">
+            <div class="logo">
+                <h1>ADLINK 维护工具</h1>
+                <p>Web UI - v1.0</p>
+            </div>
+            <nav class="nav">
+                <a class="nav-item active" data-page="dashboard">
+                    <span class="nav-icon">🏠</span>
+                    <span>仪表盘</span>
+                </a>
+                <a class="nav-item" data-page="driver">
+                    <span class="nav-icon">💾</span>
+                    <span>驱动管理</span>
+                </a>
+                <a class="nav-item" data-page="power">
+                    <span class="nav-icon">⚡</span>
+                    <span>电源管理</span>
+                </a>
+                <a class="nav-item" data-page="diagnostic">
+                    <span class="nav-icon">🔍</span>
+                    <span>故障诊断</span>
+                </a>
+            </nav>
+        </div>
+
+        <div class="main">
+            <div class="header">
+                <h2 id="page-title">仪表盘</h2>
+                <div class="system-info" id="system-info">
+                    <span><div class="loading"></div> 加载中...</span>
+                </div>
+            </div>
+
+            <div class="content">
+                <!-- 仪表盘 -->
+                <div class="page active" id="dashboard">
+                    <div class="status-grid" id="status-grid">
+                        <!-- 通过 API 动态加载 -->
+                    </div>
+
+                    <div class="card optimize-section">
+                        <h3>🚀 一键优化</h3>
+                        <p>执行工控机标准优化流程</p>
+                        <button class="btn-optimize" onclick="app.startOptimization()">开始优化</button>
+
+                        <div id="progress-section" class="progress-section" style="display: none;">
+                            <div class="progress-info">
+                                <span id="progress-text">准备中...</span>
+                                <span id="progress-percent">0%</span>
+                            </div>
+                            <div class="progress-bar-container">
+                                <div class="progress-bar" id="progress-bar" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title">📄 执行日志</div>
+                        <div class="log-container" id="log-container"></div>
+                    </div>
+                </div>
+
+                <!-- 驱动管理 -->
+                <div class="page" id="driver">
+                    <div class="card">
+                        <div class="card-title">💾 驱动管理</div>
+                        <div class="btn-group">
+                            <button class="btn btn-primary" onclick="app.updateDrivers()">在线更新驱动</button>
+                            <button class="btn btn-secondary" onclick="app.backupDrivers()">备份驱动</button>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title">📦 驱动列表</div>
+                        <div id="driver-list"><div class="loading"></div> 加载中...</div>
+                    </div>
+                </div>
+
+                <!-- 电源管理 -->
+                <div class="page" id="power">
+                    <div class="card">
+                        <div class="card-title">⚡ 电源模式</div>
+                        <div class="btn-group">
+                            <button class="btn btn-primary" onclick="app.setPowerMode('high_performance')">高性能</button>
+                            <button class="btn btn-secondary" onclick="app.setPowerMode('balanced')">平衡</button>
+                            <button class="btn btn-secondary" onclick="app.setPowerMode('power_saver')">节能</button>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title">🔌 USB 节能</div>
+                        <div class="btn-group">
+                            <button class="btn btn-primary" onclick="app.setUSBPower(false)">禁用</button>
+                            <button class="btn btn-secondary" onclick="app.setUSBPower(true)">启用</button>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title">💤 睡眠/休眠</div>
+                        <div class="btn-group">
+                            <button class="btn btn-primary" onclick="app.setSleep(false)">禁用</button>
+                            <button class="btn btn-secondary" onclick="app.setSleep(true)">启用</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 故障诊断 -->
+                <div class="page" id="diagnostic">
+                    <div class="card">
+                        <div class="card-title">🔍 系统信息</div>
+                        <div id="system-details"><div class="loading"></div> 加载中...</div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title">🛠️ 蓝屏日志收集</div>
+                        <button class="btn btn-primary" onclick="app.collectBSOD()">收集日志</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- API 连接状态 -->
+    <div class="api-status" id="api-status">
+        <div class="api-status-dot"></div>
+        <span>API 已连接</span>
+    </div>
+
+    <script>
+        // ============================================
+        // API 客户端（完全解耦，可独立使用）
+        // ============================================
+        class MaintenanceAPI {
+            constructor(baseURL = 'http://localhost:3000/api/v1') {
+                this.baseURL = baseURL;
+                this.ws = null;
+            }
+
+            async request(endpoint, options = {}) {
+                try {
+                    const response = await fetch(`${this.baseURL}${endpoint}`, {
+                        headers: { 'Content-Type': 'application/json' },
+                        ...options
+                    });
+                    return await response.json();
+                } catch (error) {
+                    console.error('API 请求失败:', error);
+                    throw error;
+                }
+            }
+
+            // 系统信息
+            async getSystemStatus() {
+                return this.request('/system/status');
+            }
+
+            async getSystemInfo() {
+                return this.request('/system/info');
+            }
+
+            // 任务执行
+            async executeTask(planName = 'default', options = {}) {
+                return this.request('/tasks/execute', {
+                    method: 'POST',
+                    body: JSON.stringify({ plan_name: planName, options })
+                });
+            }
+
+            async getTaskStatus(taskId) {
+                return this.request(`/tasks/${taskId}`);
+            }
+
+            // 驱动管理
+            async getDriverList() {
+                return this.request('/drivers/list');
+            }
+
+            async updateDrivers(mode = 'online') {
+                return this.request('/drivers/update', {
+                    method: 'POST',
+                    body: JSON.stringify({ mode, drivers: ['all'] })
+                });
+            }
+
+            async backupDrivers(path = 'D:\\DriverBackup') {
+                return this.request('/drivers/backup', {
+                    method: 'POST',
+                    body: JSON.stringify({ backup_path: path })
+                });
+            }
+
+            // 电源管理
+            async setPowerMode(mode) {
+                return this.request('/power/mode', {
+                    method: 'PUT',
+                    body: JSON.stringify({ mode })
+                });
+            }
+
+            async setUSBPower(enabled) {
+                return this.request('/power/usb-selective-suspend', {
+                    method: 'PUT',
+                    body: JSON.stringify({ enabled })
+                });
+            }
+
+            async setSleep(sleep_enabled, hibernate_enabled = false) {
+                return this.request('/power/sleep', {
+                    method: 'PUT',
+                    body: JSON.stringify({ sleep_enabled, hibernate_enabled })
+                });
+            }
+
+            // 诊断
+            async collectBSOD(outputPath = 'C:\\DiagnosticLogs') {
+                return this.request('/diagnostic/collect-bsod', {
+                    method: 'POST',
+                    body: JSON.stringify({ output_path: outputPath })
+                });
+            }
+
+            // WebSocket 订阅
+            subscribeTask(taskId, callbacks) {
+                this.ws = new WebSocket('ws://localhost:3000/ws');
+
+                this.ws.onopen = () => {
+                    this.ws.send(JSON.stringify({
+                        action: 'subscribe',
+                        channel: taskId
+                    }));
+                    callbacks.onConnect?.();
+                };
+
+                this.ws.onmessage = (event) => {
+                    const message = JSON.parse(event.data);
+
+                    switch (message.type) {
+                        case 'log':
+                            callbacks.onLog?.(message.data);
+                            break;
+                        case 'progress':
+                            callbacks.onProgress?.(message.data);
+                            break;
+                        case 'task_complete':
+                            callbacks.onComplete?.(message.data);
+                            this.ws.close();
+                            break;
+                    }
+                };
+
+                this.ws.onerror = (error) => {
+                    callbacks.onError?.(error);
+                };
+
+                this.ws.onclose = () => {
+                    callbacks.onDisconnect?.();
+                };
+            }
+
+            disconnect() {
+                if (this.ws) {
+                    this.ws.close();
+                    this.ws = null;
+                }
+            }
+        }
+
+        // ============================================
+        // 应用层（UI 逻辑）
+        // ============================================
+        class MaintenanceApp {
+            constructor() {
+                this.api = new MaintenanceAPI();
+                this.currentTask = null;
+                this.init();
+            }
+
+            async init() {
+                this.setupNavigation();
+                await this.loadSystemStatus();
+                this.checkAPIConnection();
+            }
+
+            setupNavigation() {
+                document.querySelectorAll('.nav-item').forEach(item => {
+                    item.addEventListener('click', (e) => {
+                        document.querySelectorAll('.nav-item').forEach(nav => nav.classList.remove('active'));
+                        e.target.closest('.nav-item').classList.add('active');
+
+                        const pageId = e.target.closest('.nav-item').dataset.page;
+                        document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
+                        document.getElementById(pageId).classList.add('active');
+
+                        const titles = {
+                            'dashboard': '仪表盘',
+                            'driver': '驱动管理',
+                            'power': '电源管理',
+                            'diagnostic': '故障诊断'
+                        };
+                        document.getElementById('page-title').textContent = titles[pageId];
+
+                        // 加载页面数据
+                        if (pageId === 'driver') this.loadDriverList();
+                        if (pageId === 'diagnostic') this.loadSystemDetails();
+                    });
+                });
+            }
+
+            async loadSystemStatus() {
+                try {
+                    const result = await this.api.getSystemStatus();
+
+                    if (result.success) {
+                        this.renderSystemInfo(result.data);
+                        this.renderStatusGrid(result.data);
+                    }
+                } catch (error) {
+                    this.addLog('加载系统状态失败: ' + error.message, 'error');
+                }
+            }
+
+            renderSystemInfo(data) {
+                const info = document.getElementById('system-info');
+                info.innerHTML = `
+                    <span>🖥️ ${data.product_model}</span>
+                    <span>💻 ${data.os_version}</span>
+                    <span>🕐 ${new Date().toLocaleString('zh-CN')}</span>
+                `;
+            }
+
+            renderStatusGrid(data) {
+                const grid = document.getElementById('status-grid');
+                grid.innerHTML = `
+                    <div class="status-item">
+                        <div class="status-icon ${data.driver_status === 'up_to_date' ? 'success' : 'warning'}">
+                            ${data.driver_status === 'up_to_date' ? '✓' : '⚠'}
+                        </div>
+                        <div class="status-info">
+                            <h3>驱动状态</h3>
+                            <p>${data.driver_status === 'up_to_date' ? '已是最新' : '有更新'}</p>
+                        </div>
+                    </div>
+                    <div class="status-item">
+                        <div class="status-icon ${data.patch_count > 0 ? 'warning' : 'success'}">
+                            ${data.patch_count > 0 ? '⚠' : '✓'}
+                        </div>
+                        <div class="status-info">
+                            <h3>系统补丁</h3>
+                            <p>${data.patch_count} 个可用更新</p>
+                        </div>
+                    </div>
+                    <div class="status-item">
+                        <div class="status-icon info">⚡</div>
+                        <div class="status-info">
+                            <h3>电源模式</h3>
+                            <p>${data.power_mode === 'high_performance' ? '高性能' : '其他'}</p>
+                        </div>
+                    </div>
+                    <div class="status-item">
+                        <div class="status-icon ${!data.usb_power_save ? 'success' : 'warning'}">
+                            ${!data.usb_power_save ? '✓' : '⚠'}
+                        </div>
+                        <div class="status-info">
+                            <h3>USB 节能</h3>
+                            <p>${!data.usb_power_save ? '已禁用' : '已启用'}</p>
+                        </div>
+                    </div>
+                `;
+            }
+
+            async loadDriverList() {
+                const list = document.getElementById('driver-list');
+                list.innerHTML = '<div class="loading"></div> 加载中...';
+
+                try {
+                    const result = await this.api.getDriverList();
+
+                    if (result.success) {
+                        list.innerHTML = result.data.drivers.map(driver => `
+                            <div style="padding: 12px; border-bottom: 1px solid var(--border);">
+                                <h4>${driver.name}</h4>
+                                <p style="font-size: 13px; color: var(--text-secondary);">
+                                    ${driver.size_mb} MB | ${driver.os_support.join(', ')}
+                                </p>
+                                <span style="color: ${driver.update_available ? 'var(--warning)' : 'var(--success)'};">
+                                    ${driver.update_available ? '有更新' : '已是最新'}
+                                </span>
+                            </div>
+                        `).join('');
+                    }
+                } catch (error) {
+                    list.innerHTML = '<p style="color: var(--danger);">加载失败</p>';
+                }
+            }
+
+            async loadSystemDetails() {
+                const details = document.getElementById('system-details');
+                details.innerHTML = '<div class="loading"></div> 加载中...';
+
+                try {
+                    const result = await this.api.getSystemInfo();
+
+                    if (result.success) {
+                        const hw = result.data.hardware;
+                        details.innerHTML = `
+                            <table style="width: 100%; border-collapse: collapse;">
+                                <tr style="border-bottom: 1px solid var(--border);">
+                                    <td style="padding: 12px; font-weight: 500;">产品型号</td>
+                                    <td style="padding: 12px; color: var(--text-secondary);">${hw.product_model}</td>
+                                </tr>
+                                <tr style="border-bottom: 1px solid var(--border);">
+                                    <td style="padding: 12px; font-weight: 500;">BIOS 版本</td>
+                                    <td style="padding: 12px; color: var(--text-secondary);">${hw.bios.version}</td>
+                                </tr>
+                                <tr style="border-bottom: 1px solid var(--border);">
+                                    <td style="padding: 12px; font-weight: 500;">处理器</td>
+                                    <td style="padding: 12px; color: var(--text-secondary);">${hw.cpu.name}</td>
+                                </tr>
+                                <tr>
+                                    <td style="padding: 12px; font-weight: 500;">内存</td>
+                                    <td style="padding: 12px; color: var(--text-secondary);">${hw.memory.total_gb} GB ${hw.memory.type}</td>
+                                </tr>
+                            </table>
+                        `;
+                    }
+                } catch (error) {
+                    details.innerHTML = '<p style="color: var(--danger);">加载失败</p>';
+                }
+            }
+
+            async startOptimization() {
+                this.addLog('开始执行一键优化...', 'info');
+
+                try {
+                    const result = await this.api.executeTask('default');
+
+                    if (result.success) {
+                        this.currentTask = result.data.task_id;
+                        this.showProgress();
+                        this.subscribeTaskUpdates(result.data.task_id);
+                    }
+                } catch (error) {
+                    this.addLog('启动任务失败: ' + error.message, 'error');
+                }
+            }
+
+            subscribeTaskUpdates(taskId) {
+                this.api.subscribeTask(taskId, {
+                    onConnect: () => {
+                        this.addLog('已连接到任务频道', 'success');
+                    },
+                    onLog: (log) => {
+                        this.addLog(log.message, log.level);
+                    },
+                    onProgress: (progress) => {
+                        this.updateProgress(progress);
+                    },
+                    onComplete: (data) => {
+                        this.addLog('所有操作执行完成', 'success');
+                        this.hideProgress();
+                        this.loadSystemStatus();
+                    },
+                    onError: (error) => {
+                        this.addLog('WebSocket 错误: ' + error.message, 'error');
+                    }
+                });
+            }
+
+            showProgress() {
+                document.getElementById('progress-section').style.display = 'block';
+            }
+
+            hideProgress() {
+                document.getElementById('progress-section').style.display = 'none';
+            }
+
+            updateProgress(progress) {
+                document.getElementById('progress-text').textContent = progress.current_task_name;
+                document.getElementById('progress-percent').textContent = progress.percent + '%';
+                document.getElementById('progress-bar').style.width = progress.percent + '%';
+            }
+
+            addLog(message, level = 'info') {
+                const container = document.getElementById('log-container');
+                const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+                const entry = document.createElement('div');
+                entry.className = `log-entry ${level}`;
+                entry.textContent = `[${time}] ${message}`;
+                container.appendChild(entry);
+                container.scrollTop = container.scrollHeight;
+            }
+
+            async updateDrivers() {
+                this.addLog('开始更新驱动...', 'info');
+                try {
+                    const result = await this.api.updateDrivers();
+                    if (result.success) {
+                        this.addLog('驱动更新任务已启动: ' + result.data.task_id, 'success');
+                        this.subscribeTaskUpdates(result.data.task_id);
+                    }
+                } catch (error) {
+                    this.addLog('驱动更新失败: ' + error.message, 'error');
+                }
+            }
+
+            async backupDrivers() {
+                this.addLog('开始备份驱动...', 'info');
+                try {
+                    const result = await this.api.backupDrivers();
+                    if (result.success) {
+                        this.addLog('驱动备份完成', 'success');
+                    }
+                } catch (error) {
+                    this.addLog('驱动备份失败: ' + error.message, 'error');
+                }
+            }
+
+            async setPowerMode(mode) {
+                this.addLog(`正在切换到${mode}模式...`, 'info');
+                try {
+                    const result = await this.api.setPowerMode(mode);
+                    if (result.success) {
+                        this.addLog(result.message, 'success');
+                        this.loadSystemStatus();
+                    }
+                } catch (error) {
+                    this.addLog('电源模式切换失败: ' + error.message, 'error');
+                }
+            }
+
+            async setUSBPower(enabled) {
+                this.addLog(`正在${enabled ? '启用' : '禁用'} USB 节能...`, 'info');
+                try {
+                    const result = await this.api.setUSBPower(enabled);
+                    if (result.success) {
+                        this.addLog(result.message, 'success');
+                    }
+                } catch (error) {
+                    this.addLog('USB 节能设置失败: ' + error.message, 'error');
+                }
+            }
+
+            async setSleep(enabled) {
+                this.addLog(`正在${enabled ? '启用' : '禁用'}睡眠/休眠...`, 'info');
+                try {
+                    const result = await this.api.setSleep(enabled);
+                    if (result.success) {
+                        this.addLog(result.message, 'success');
+                    }
+                } catch (error) {
+                    this.addLog('睡眠设置失败: ' + error.message, 'error');
+                }
+            }
+
+            async collectBSOD() {
+                this.addLog('开始收集蓝屏日志...', 'info');
+                try {
+                    const result = await this.api.collectBSOD();
+                    if (result.success) {
+                        this.addLog(`收集完成，找到 ${result.data.files_found} 个文件`, 'success');
+                    }
+                } catch (error) {
+                    this.addLog('日志收集失败: ' + error.message, 'error');
+                }
+            }
+
+            async checkAPIConnection() {
+                const statusDot = document.querySelector('.api-status-dot');
+                const statusText = document.querySelector('.api-status span');
+
+                try {
+                    await this.api.getSystemStatus();
+                    statusDot.classList.remove('disconnected');
+                    statusText.textContent = 'API 已连接';
+                } catch (error) {
+                    statusDot.classList.add('disconnected');
+                    statusText.textContent = 'API 未连接';
+                }
+            }
+        }
+
+        // 启动应用
+        const app = new MaintenanceApp();
+    </script>
+</body>
+</html>

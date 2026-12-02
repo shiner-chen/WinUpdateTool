@@ -1,0 +1,11 @@
+[build]
+# Keep build scripts and procedural macros on the host toolchain settings.
+target = "host-tuple"
+# Build intermediates need a local filesystem when the workspace is shared from macOS.
+build-dir = "{cargo-cache-home}/build/{workspace-path-hash}"
+
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

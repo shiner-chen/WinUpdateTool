@@ -1,0 +1,21 @@
+{
+  "plan_name": "工厂批量部署",
+  "version": "1.0",
+  "description": "工厂生产线自动化配置方案",
+  "tasks": [
+    "driver_update",
+    "disable_usb_power_save",
+    "disable_usb_redirect",
+    "disable_sleep",
+    "set_high_performance"
+  ],
+  "options": {
+    "auto_reboot": false,
+    "continue_on_error": false,
+    "log_level": "info"
+  },
+  "paths": {
+    "driver_install": "D:\\DriverBackup",
+    "log_output": "C:\\Factory\\Logs"
+  }
+}

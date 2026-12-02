@@ -1,0 +1,144 @@
+﻿#Requires -Version 5.1
+
+function Invoke-DriverSetup {
+    param([IO.FileInfo]$File, [string]$WorkDirectory)
+
+    $workingDirectory = $File.DirectoryName
+    $installer = $File.FullName
+    $responseFile = Join-Path $workingDirectory 'setup.iss'
+    $realtekLog = $null
+    if ($File.Extension -eq '.msi') {
+        $installer = Join-Path $env:SystemRoot 'System32\msiexec.exe'
+        $arguments = '/i "{0}" /quiet /norestart REBOOT=ReallySuppress' -f $File.FullName
+    } elseif ($File.Name -eq 'Setup.exe' -and (Test-Path -LiteralPath $responseFile -PathType Leaf) -and
+              (Select-String -LiteralPath $responseFile -Pattern '^Company\s*=\s*Realtek\b' -Quiet)) {
+        $realtekLog = Join-Path $WorkDirectory 'realtek-install.log'
+        $arguments = '/s /norestart /f1"{0}" /f2"{1}"' -f $responseFile, $realtekLog
+    } elseif ($File.Name -in 'SetupME.exe', 'SetupSerialIO.exe') {
+        $arguments = '-s -report "{0}"' -f $WorkDirectory
+    } elseif ($File.Name -match '^(SetupChipset|MEISetup|igxpin)\.exe$' -or $File.VersionInfo.CompanyName -match '^Intel\b') {
+        $arguments = '-s -norestart'
+    } else {
+        $arguments = '/s /norestart'
+    }
+
+    Write-Log -LogFile $logFile -Level INFO -Message "正在运行安装程序 $($File.Name)。"
+    $process = Start-Process -FilePath $installer -ArgumentList $arguments -WorkingDirectory $workingDirectory -WindowStyle Hidden -Wait -PassThru
+    $exitCode = $process.ExitCode
+    if ($exitCode -eq 1641) {
+        $shutdown = Join-Path $env:SystemRoot 'System32\shutdown.exe'
+        try {
+            $abort = Start-Process -FilePath $shutdown -ArgumentList '/a' -WindowStyle Hidden -Wait -PassThru
+            $message = if ($abort.ExitCode -eq 0) { '已取消安装程序请求的自动重启。' } else { '安装程序发起了重启，Windows 未确认取消。' }
+        } catch {
+            $message = "安装程序发起了重启，Windows 未确认取消。$($_.Exception.Message)"
+        }
+        Write-Log -LogFile $logFile -Level WARN -Message $message
+    }
+    if ($exitCode -notin 0, 1641, 3010) {
+        return @{ status = 'failed'; exit_code = $exitCode; reboot_required = $false; message = "安装程序退出码 $exitCode。" }
+    }
+    if ($realtekLog) {
+        $result = if (Test-Path -LiteralPath $realtekLog -PathType Leaf) {
+            Select-String -LiteralPath $realtekLog -Pattern '^\s*ResultCode\s*=\s*(-?\d+)\s*$' | Select-Object -First 1
+        }
+        if (-not $result -or $result.Matches[0].Groups[1].Value -ne '0') {
+            $detail = if ($result) { $result.Line.Trim() } else { '缺少 ResultCode' }
+            return @{ status = 'failed'; exit_code = $exitCode; reboot_required = ($exitCode -ne 0); message = "Realtek 静默安装未完成（$detail）。" }
+        }
+    }
+    return @{ status = 'processed'; exit_code = $exitCode; reboot_required = ($exitCode -ne 0) }
+}
+
+function Install-OfflineDriverPackage {
+    param([IO.FileInfo]$Package)
+
+    $temporaryRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
+    $name = 'adlink-driver-' + [guid]::NewGuid().ToString('N')
+    $workspace = Join-Path $temporaryRoot $name
+    [void][IO.Directory]::CreateDirectory($workspace)
+    try {
+        if ($Package.Extension -ne '.zip') {
+            return (Invoke-DriverSetup -File $Package -WorkDirectory $workspace)
+        }
+
+        $extracted = Join-Path $workspace 'package'
+        Write-Log -LogFile $logFile -Level INFO -Message "正在解压 $($Package.Name)。"
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::ExtractToDirectory($Package.FullName, $extracted)
+        $files = @(Get-ChildItem -LiteralPath $extracted -File -Recurse)
+        $installer = $files | Where-Object {
+            $_.Extension -eq '.exe' -and $_.BaseName -match '^(setup|install|setupchipset|setupserialio|meisetup|setupme|igxpin)([-_ ]?(x64|64|amd64))?$'
+        } | Sort-Object { $_.FullName.Length }, FullName | Select-Object -First 1
+        if (-not $installer) {
+            $installer = $files | Where-Object Extension -eq '.msi' |
+                Sort-Object { $_.FullName.Length }, FullName | Select-Object -First 1
+        }
+        if ($installer) {
+            return (Invoke-DriverSetup -File $installer -WorkDirectory $workspace)
+        }
+
+        $infs = @($files | Where-Object Extension -eq '.inf' | Sort-Object FullName)
+        if (-not $infs.Count) { throw '压缩包内没有可识别的安装程序或 INF。' }
+        $drivers = @(foreach ($inf in $infs) { Install-DriverInfFile -File $inf })
+        $failed = @($drivers | Where-Object { $_.status -eq 'failed' }).Count
+        $reboot = @($drivers | Where-Object { $_.exit_code -eq 3010 }).Count -gt 0
+        if ($failed -gt 0) {
+            return @{ status = 'failed'; reboot_required = $reboot; message = "$failed 个 INF 处理失败。" }
+        }
+        return @{ status = 'processed'; reboot_required = $reboot }
+    } finally {
+        try {
+            $resolved = Get-Item -LiteralPath $workspace -Force
+            if ($resolved.FullName -ne $workspace -or $resolved.Parent.FullName.TrimEnd('\') -ne $temporaryRoot -or
+                $resolved.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) {
+                throw '无法确认临时解压目录。'
+            }
+            # Directory.Delete removes any directory links themselves without following them.
+            [IO.Directory]::Delete($resolved.FullName, $true)
+        } catch {
+            Write-Log -LogFile $logFile -Level WARN -Message "无法清理临时目录 $workspace。$($_.Exception.Message)"
+        }
+    }
+}
+
+function Install-OfflineDriverPackages {
+    param([IO.DirectoryInfo]$Root)
+
+    $packages = @(Get-ChildItem -LiteralPath $Root.FullName -File |
+        Where-Object {
+            $_.Extension -in '.zip', '.msi', '.exe' -and
+            -not $_.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)
+        } | Sort-Object Name)
+    if (-not $packages.Count) { throw '目录中没有可安装的 ZIP、MSI 或 EXE 驱动包。' }
+
+    $index = 0
+    $results = @(
+        foreach ($package in $packages) {
+            $index++
+            Write-Log -LogFile $logFile -Level INFO -Message "正在处理 $index/$($packages.Count)。$($package.Name)"
+            try {
+                $result = Install-OfflineDriverPackage -Package $package
+            } catch {
+                $result = @{ status = 'failed'; reboot_required = $false; message = $_.Exception.Message }
+            }
+            $result.path = $package.FullName
+            if ($result.status -eq 'failed') {
+                Write-Log -LogFile $logFile -Level WARN -Message "$($package.Name) 安装未完成。$($result.message)"
+            } else {
+                Write-Log -LogFile $logFile -Level OK -Message "$($package.Name) 已处理。"
+            }
+            $result
+        }
+    )
+    $failed = @($results | Where-Object { $_.status -eq 'failed' }).Count
+    $reboot = @($results | Where-Object { $_.reboot_required }).Count -gt 0
+    $data = @{ packages = $results; reboot_required = $reboot }
+    $message = "已处理 $($results.Count - $failed) 个驱动包，$failed 个未完成。"
+    if ($failed -gt 0) {
+        Write-JsonError -ErrorCode 'DRIVER_INSTALL_INCOMPLETE' -Message $message -Data $data
+        exit 1
+    }
+    Write-JsonOutput -Success $true -Message $message -Data $data
+}
+

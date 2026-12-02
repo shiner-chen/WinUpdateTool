@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ADLINK 工控机维护工具 - UI 原型</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #0066cc;
+            --primary-hover: #0052a3;
+            --success: #28a745;
+            --warning: #ffc107;
+            --danger: #dc3545;
+            --bg-main: #f5f7fa;
+            --bg-card: #ffffff;
+            --text-primary: #2c3e50;
+            --text-secondary: #6c757d;
+            --border: #dee2e6;
+            --shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: var(--bg-main);
+            color: var(--text-primary);
+            line-height: 1.6;
+        }
+
+        .app {
+            display: flex;
+            height: 100vh;
+        }
+
+        /* 侧边栏 */
+        .sidebar {
+            width: 220px;
+            background: var(--bg-card);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .logo {
+            padding: 24px 20px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .logo h1 {
+            font-size: 18px;
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        .logo p {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+
+        .nav {
+            flex: 1;
+            padding: 16px 0;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            padding: 12px 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: var(--text-primary);
+            text-decoration: none;
+            border-left: 3px solid transparent;
+        }
+
+        .nav-item:hover {
+            background: var(--bg-main);
+        }
+
+        .nav-item.active {
+            background: var(--bg-main);
+            border-left-color: var(--primary);
+            color: var(--primary);
+            font-weight: 500;
+        }
+
+        .nav-icon {
+            margin-right: 12px;
+            font-size: 18px;
+        }
+
+        /* 主内容区 */
+        .main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .header {
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border);
+            padding: 16px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h2 {
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .system-info {
+            display: flex;
+            gap: 24px;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .system-info span {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+        }
+
+        /* 卡片 */
+        .card {
+            background: var(--bg-card);
+            border-radius: 8px;
+            box-shadow: var(--shadow);
+            padding: 24px;
+            margin-bottom: 20px;
+        }
+
+        .card-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* 状态概览 */
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .status-item {
+            background: var(--bg-card);
+            border-radius: 8px;
+            box-shadow: var(--shadow);
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .status-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            flex-shrink: 0;
+        }
+
+        .status-icon.success {
+            background: rgba(40, 167, 69, 0.1);
+            color: var(--success);
+        }
+
+        .status-icon.warning {
+            background: rgba(255, 193, 7, 0.1);
+            color: var(--warning);
+        }
+
+        .status-icon.info {
+            background: rgba(0, 102, 204, 0.1);
+            color: var(--primary);
+        }
+
+        .status-info h3 {
+            font-size: 14px;
+            color: var(--text-secondary);
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+
+        .status-info p {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        /* 一键优化按钮 */
+        .optimize-section {
+            text-align: center;
+            padding: 40px 20px;
+        }
+
+        .optimize-section h3 {
+            font-size: 18px;
+            margin-bottom: 12px;
+        }
+
+        .optimize-section p {
+            color: var(--text-secondary);
+            margin-bottom: 32px;
+        }
+
+        .btn-optimize {
+            background: linear-gradient(135deg, var(--primary), #0052a3);
+            color: white;
+            border: none;
+            padding: 16px 48px;
+            font-size: 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(0, 102, 204, 0.3);
+        }
+
+        .btn-optimize:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(0, 102, 204, 0.4);
+        }
+
+        .btn-optimize:active {
+            transform: translateY(0);
+        }
+
+        /* 功能列表 */
+        .task-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .task-item {
+            display: flex;
+            align-items: center;
+            padding: 16px;
+            background: var(--bg-main);
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .task-item:hover {
+            background: #e9ecef;
+        }
+
+        .task-checkbox {
+            width: 20px;
+            height: 20px;
+            margin-right: 16px;
+            cursor: pointer;
+        }
+
+        .task-info {
+            flex: 1;
+        }
+
+        .task-info h4 {
+            font-size: 15px;
+            margin-bottom: 4px;
+        }
+
+        .task-info p {
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .task-status {
+            font-size: 13px;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-weight: 500;
+        }
+
+        .task-status.enabled {
+            background: rgba(40, 167, 69, 0.1);
+            color: var(--success);
+        }
+
+        .task-status.disabled {
+            background: rgba(108, 117, 125, 0.1);
+            color: var(--text-secondary);
+        }
+
+        /* 进度条 */
+        .progress-section {
+            margin-top: 24px;
+        }
+
+        .progress-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .progress-bar-container {
+            height: 8px;
+            background: #e9ecef;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary), #0052a3);
+            transition: width 0.3s;
+            border-radius: 4px;
+        }
+
+        /* 日志区域 */
+        .log-section {
+            margin-top: 24px;
+        }
+
+        .log-container {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            border-radius: 6px;
+            padding: 16px;
+            height: 200px;
+            overflow-y: auto;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        .log-entry {
+            margin-bottom: 4px;
+        }
+
+        .log-entry.info {
+            color: #4fc3f7;
+        }
+
+        .log-entry.success {
+            color: #81c784;
+        }
+
+        .log-entry.warning {
+            color: #ffb74d;
+        }
+
+        .log-entry.error {
+            color: #e57373;
+        }
+
+        /* 按钮组 */
+        .btn-group {
+            display: flex;
+            gap: 12px;
+            margin-top: 24px;
+        }
+
+        .btn {
+            padding: 10px 24px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-hover);
+        }
+
+        .btn-secondary {
+            background: white;
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            background: var(--bg-main);
+        }
+
+        .btn-danger {
+            background: var(--danger);
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #c82333;
+        }
+
+        /* 功能分类 */
+        .category-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .category-card {
+            background: var(--bg-card);
+            border-radius: 8px;
+            box-shadow: var(--shadow);
+            padding: 20px;
+        }
+
+        .category-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid var(--border);
+        }
+
+        .category-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            background: rgba(0, 102, 204, 0.1);
+            color: var(--primary);
+        }
+
+        .category-header h3 {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        /* 配置编辑器 */
+        .config-editor {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 14px;
+            font-weight: 500;
+            margin-bottom: 8px;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        /* 隐藏页面 */
+        .page {
+            display: none;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .app {
+                flex-direction: column;
+            }
+
+            .sidebar {
+                width: 100%;
+                border-right: none;
+                border-bottom: 1px solid var(--border);
+            }
+
+            .category-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .config-editor {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <!-- 侧边栏 -->
+        <div class="sidebar">
+            <div class="logo">
+                <h1>ADLINK 维护工具</h1>
+                <p>Industrial PC Maintenance</p>
+            </div>
+            <nav class="nav">
+                <a class="nav-item active" data-page="dashboard">
+                    <span class="nav-icon">🏠</span>
+                    <span>仪表盘</span>
+                </a>
+                <a class="nav-item" data-page="functions">
+                    <span class="nav-icon">⚙️</span>
+                    <span>功能分区</span>
+                </a>
+                <a class="nav-item" data-page="driver">
+                    <span class="nav-icon">💾</span>
+                    <span>驱动管理</span>
+                </a>
+                <a class="nav-item" data-page="power">
+                    <span class="nav-icon">⚡</span>
+                    <span>电源管理</span>
+                </a>
+                <a class="nav-item" data-page="diagnostic">
+                    <span class="nav-icon">🔍</span>
+                    <span>故障诊断</span>
+                </a>
+                <a class="nav-item" data-page="config">
+                    <span class="nav-icon">🔧</span>
+                    <span>高级配置</span>
+                </a>
+            </nav>
+        </div>
+
+        <!-- 主内容区 -->
+        <div class="main">
+            <div class="header">
+                <h2 id="page-title">仪表盘</h2>
+                <div class="system-info">
+                    <span>🖥️ IMB-C47</span>
+                    <span>💻 Windows 11 Pro</span>
+                    <span>🕐 2026-12-01 10:30</span>
+                </div>
+            </div>
+
+            <div class="content">
+                <!-- 仪表盘页面 -->
+                <div class="page active" id="dashboard">
+                    <div class="status-grid">
+                        <div class="status-item">
+                            <div class="status-icon success">✓</div>
+                            <div class="status-info">
+                                <h3>驱动状态</h3>
+                                <p>已是最新</p>
+                            </div>
+                        </div>
+                        <div class="status-item">
+                            <div class="status-icon warning">⚠</div>
+                            <div class="status-info">
+                                <h3>系统补丁</h3>
+                                <p>3 个可用更新</p>
+                            </div>
+                        </div>
+                        <div class="status-item">
+                            <div class="status-icon info">⚡</div>
+                            <div class="status-info">
+                                <h3>电源模式</h3>
+                                <p>高性能</p>
+                            </div>
+                        </div>
+                        <div class="status-item">
+                            <div class="status-icon success">✓</div>
+                            <div class="status-info">
+                                <h3>USB 节能</h3>
+                                <p>已禁用</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card optimize-section">
+                        <h3>🚀 一键优化</h3>
+                        <p>执行工控机标准优化流程：驱动更新、系统补丁、禁用节能、高性能模式</p>
+                        <button class="btn-optimize" onclick="startOptimization()">开始优化</button>
+
+                        <div id="progress-section" class="progress-section" style="display: none;">
+                            <div class="progress-info">
+                                <span id="progress-text">正在检测系统...</span>
+                                <span id="progress-percent">0%</span>
+                            </div>
+                            <div class="progress-bar-container">
+                                <div class="progress-bar" id="progress-bar" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title">📋 默认执行计划</div>
+                        <div class="task-list">
+                            <div class="task-item">
+                                <input type="checkbox" class="task-checkbox" checked disabled>
+                                <div class="task-info">
+                                    <h4>驱动更新</h4>
+                                    <p>从 ADLINK 官网下载并安装最新驱动</p>
+                                </div>
+                                <span class="task-status enabled">已启用</span>
+                            </div>
+                            <div class="task-item">
+                                <input type="checkbox" class="task-checkbox" checked disabled>
+                                <div class="task-info">
+                                    <h4>系统补丁安装</h4>
+                                    <p>安装 Windows 系统更新</p>
+                                </div>
+                                <span class="task-status enabled">已启用</span>
+                            </div>
+                            <div class="task-item">
+                                <input type="checkbox" class="task-checkbox" checked disabled>
+                                <div class="task-info">
+                                    <h4>禁用 USB 节能</h4>
+                                    <p>关闭 USB 选择性挂起和设备节能</p>
+                                </div>
+                                <span class="task-status enabled">已启用</span>
+                            </div>
+                            <div class="task-item">
+                                <input type="checkbox" class="task-checkbox" checked disabled>
+                                <div class="task-info">
+                                    <h4>禁用 USB 重定向</h4>
+                                    <p>关闭 RemoteFX USB 设备重定向</p>
+                                </div>
+                                <span class="task-status enabled">已启用</span>
+                            </div>
+                            <div class="task-item">
+                                <input type="checkbox" class="task-checkbox" checked disabled>
+                                <div class="task-info">
+                                    <h4>禁用睡眠/休眠</h4>
+                                    <p>关闭系统睡眠和休眠功能</p>
+                                </div>
+                                <span class="task-status enabled">已启用</span>
+                            </div>
+                            <div class="task-item">
+                                <input type="checkbox" class="task-checkbox" checked disabled>
+                                <div class="task-info">
+                                    <h4>设置高性能模式</h4>
+                                    <p>将电源计划切换为高性能</p>
+                                </div>
+                                <span class="task-status enabled">已启用</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card log-section">
+                        <div class="card-title">📄 执行日志</div>
+                        <div class="log-container" id="log-container">
+                            <div class="log-entry info">[2026-12-01 10:30:15] 系统启动完成</div>
+                            <div class="log-entry success">[2026-12-01 10:30:16] 检测到产品型号: IMB-C47</div>
+                            <div class="log-entry info">[2026-12-01 10:30:17] 加载配置文件: config/default_plan.json</div>
+                            <div class="log-entry success">[2026-12-01 10:30:18] 准备就绪，等待用户操作</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 功能分区页面 -->
+                <div class="page" id="functions">
+                    <div class="category-grid">
+                        <div class="category-card">
+                            <div class="category-header">
+                                <div class="category-icon">💾</div>
+                                <h3>驱动管理</h3>
+                            </div>
+                            <div class="task-list">
+                                <div class="task-item">
+                                    <input type="checkbox" class="task-checkbox" id="task-driver-update">
+                                    <div class="task-info">
+                                        <h4>驱动更新</h4>
+                                        <p>在线下载最新驱动</p>
+                                    </div>
+                                </div>
+                                <div class="task-item">
+                                    <input type="checkbox" class="task-checkbox" id="task-driver-backup">
+                                    <div class="task-info">
+                                        <h4>驱动备份</h4>
+                                        <p>备份当前驱动</p>
+                                    </div>
+                                </div>
+                                <div class="task-item">
+                                    <input type="checkbox" class="task-checkbox" id="task-driver-info">
+                                    <div class="task-info">
+                                        <h4>查询驱动信息</h4>
+                                        <p>显示已安装驱动</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="category-card">
+                            <div class="category-header">
+                                <div class="category-icon">🔄</div>
+                                <h3>系统补丁</h3>
+                            </div>
+                            <div class="task-list">
+                                <div class="task-item">
+                                    <input type="checkbox" class="task-checkbox" id="task-patch-install">
+                                    <div class="task-info">
+                                        <h4>安装补丁</h4>
+                                        <p>安装 Windows 更新</p>
+                                    </div>
+                                </div>
+                                <div class="task-item">
+                                    <input type="checkbox" class="task-checkbox" id="task-patch-query">
+                                    <div class="task-info">
+                                        <h4>查询已安装补丁</h4>
+                                        <p>显示补丁列表</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="category-card">
+                            <div class="category-header">
+                                <div class="category-icon">⚡</div>
+                                <h3>电源管理</h3>
+                            </div>
+                            <div class="task-list">
+                                <div class="task-item">
+                                    <input type="checkbox" class="task-checkbox" id="task-usb-power">
+                                    <div class="task-info">
+                                        <h4>禁用 USB 节能</h4>
+                                        <p>关闭 USB 选择性挂起</p>
+                                    </div>
+                                </div>
+                                <div class="task-item">
+                                    <input type="checkbox" class="task-checkbox" id="task-sleep">
+                                    <div class="task-info">
+                                        <h4>禁用睡眠/休眠</h4>
+                                        <p>关闭系统睡眠</p>
+                                    </div>
+                                </div>
+                                <div class="task-item">
+                                    <input type="checkbox" class="task-checkbox" id="task-performance">
+                                    <div class="task-info">
+                                        <h4>高性能模式</h4>
+                                        <p>切换电源计划</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="category-card">
+                            <div class="category-header">
+                                <div class="category-icon">🔍</div>
+                                <h3>故障诊断</h3>
+                            </div>
+                            <div class="task-list">
+                                <div class="task-item">
+                                    <input type="checkbox" class="task-checkbox" id="task-bsod">
+                                    <div class="task-info">
+                                        <h4>收集蓝屏日志</h4>
+                                        <p>收集转储文件</p>
+                                    </div>
+                                </div>
+                                <div class="task-item">
+                                    <input type="checkbox" class="task-checkbox" id="task-sysinfo">
+                                    <div class="task-info">
+                                        <h4>查询系统信息</h4>
+                                        <p>显示硬件详情</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="btn-group">
+                        <button class="btn btn-primary" onclick="executeSelected()">执行所选操作</button>
+                        <button class="btn btn-secondary" onclick="selectAll()">全选</button>
+                        <button class="btn btn-secondary" onclick="clearAll()">清空</button>
+                    </div>
+
+                    <div class="card log-section" style="margin-top: 24px;">
+                        <div class="card-title">📄 执行日志</div>
+                        <div class="log-container" id="functions-log">
+                            <div class="log-entry info">[系统] 请选择需要执行的操作</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 驱动管理页面 -->
+                <div class="page" id="driver">
+                    <div class="card">
+                        <div class="card-title">💾 驱动管理</div>
+                        <div class="btn-group">
+                            <button class="btn btn-primary" onclick="driverUpdate()">在线更新驱动</button>
+                            <button class="btn btn-secondary" onclick="driverBackup()">备份驱动</button>
+                            <button class="btn btn-secondary" onclick="driverInfo()">查询驱动信息</button>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title">📦 驱动包列表</div>
+                        <div class="task-list">
+                            <div class="task-item">
+                                <div class="task-info">
+                                    <h4>Audio v6.0.9079.1</h4>
+                                    <p>音频驱动 | 303.89 MB | Windows 10/11</p>
+                                </div>
+                                <span class="task-status enabled">已安装</span>
+                            </div>
+                            <div class="task-item">
+                                <div class="task-info">
+                                    <h4>Chipset v10.1.19600.8418</h4>
+                                    <p>芯片组驱动 | 5.00 MB | Windows 10/11</p>
+                                </div>
+                                <span class="task-status enabled">已安装</span>
+                            </div>
+                            <div class="task-item">
+                                <div class="task-info">
+                                    <h4>Graphics v31.0.101.4644</h4>
+                                    <p>显卡驱动 | 610.56 MB | Windows 10/11</p>
+                                </div>
+                                <span class="task-status enabled">已安装</span>
+                            </div>
+                            <div class="task-item">
+                                <div class="task-info">
+                                    <h4>Ethernet (i225-i226) v2.1.3.3</h4>
+                                    <p>网卡驱动 | 0.60 MB | Windows 11</p>
+                                </div>
+                                <span class="task-status warning">有更新</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 电源管理页面 -->
+                <div class="page" id="power">
+                    <div class="card">
+                        <div class="card-title">⚡ 电源模式</div>
+                        <div class="btn-group">
+                            <button class="btn btn-primary" onclick="setPowerMode('high')">高性能模式</button>
+                            <button class="btn btn-secondary" onclick="setPowerMode('balanced')">平衡模式</button>
+                            <button class="btn btn-secondary" onclick="setPowerMode('saver')">节能模式</button>
+                        </div>
+                        <p style="margin-top: 16px; color: var(--text-secondary);">当前模式: <strong>高性能</strong></p>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title">🔌 USB 电源管理</div>
+                        <div class="btn-group">
+                            <button class="btn btn-danger" onclick="disableUSBPower()">禁用 USB 节能</button>
+                            <button class="btn btn-secondary" onclick="enableUSBPower()">启用 USB 节能</button>
+                            <button class="btn btn-secondary" onclick="queryUSBPower()">查询状态</button>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title">💤 睡眠与休眠</div>
+                        <div class="btn-group">
+                            <button class="btn btn-danger" onclick="disableSleep()">禁用睡眠/休眠</button>
+                            <button class="btn btn-secondary" onclick="enableSleep()">启用睡眠/休眠</button>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title">↩️ 一键回滚</div>
+                        <p style="color: var(--text-secondary); margin-bottom: 16px;">
+                            恢复电源和 USB 设置到系统默认状态
+                        </p>
+                        <button class="btn btn-secondary" onclick="rollback()">回滚设置</button>
+                    </div>
+                </div>
+
+                <!-- 故障诊断页面 -->
+                <div class="page" id="diagnostic">
+                    <div class="card">
+                        <div class="card-title">🔍 系统信息</div>
+                        <table style="width: 100%; border-collapse: collapse;">
+                            <tr style="border-bottom: 1px solid var(--border);">
+                                <td style="padding: 12px; font-weight: 500;">产品型号</td>
+                                <td style="padding: 12px; color: var(--text-secondary);">IMB-C47</td>
+                            </tr>
+                            <tr style="border-bottom: 1px solid var(--border);">
+                                <td style="padding: 12px; font-weight: 500;">BIOS 版本</td>
+                                <td style="padding: 12px; color: var(--text-secondary);">2.00.10</td>
+                            </tr>
+                            <tr style="border-bottom: 1px solid var(--border);">
+                                <td style="padding: 12px; font-weight: 500;">操作系统</td>
+                                <td style="padding: 12px; color: var(--text-secondary);">Windows 11 Pro 23H2</td>
+                            </tr>
+                            <tr style="border-bottom: 1px solid var(--border);">
+                                <td style="padding: 12px; font-weight: 500;">处理器</td>
+                                <td style="padding: 12px; color: var(--text-secondary);">Intel Core i7-1265U</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 12px; font-weight: 500;">内存</td>
+                                <td style="padding: 12px; color: var(--text-secondary);">16 GB DDR4</td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title">🛠️ 蓝屏日志收集</div>
+                        <div class="btn-group">
+                            <button class="btn btn-primary" onclick="collectBSOD()">收集蓝屏日志</button>
+                            <button class="btn btn-secondary" onclick="setDumpType()">设置转储类型</button>
+                            <button class="btn btn-secondary" onclick="queryDumpType()">查询转储配置</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 高级配置页面 -->
+                <div class="page" id="config">
+                    <div class="card">
+                        <div class="card-title">🔧 目录配置</div>
+                        <div class="config-editor">
+                            <div class="form-group">
+                                <label>驱动备份目录</label>
+                                <input type="text" class="form-control" value="D:\DriverBackup">
+                            </div>
+                            <div class="form-group">
+                                <label>驱动安装目录</label>
+                                <input type="text" class="form-control" value="D:\DriverBackup">
+                            </div>
+                            <div class="form-group">
+                                <label>补丁文件目录</label>
+                                <input type="text" class="form-control" value="D:\WinPatches">
+                            </div>
+                            <div class="form-group">
+                                <label>日志输出目录</label>
+                                <input type="text" class="form-control" value="C:\AdlinkMaintenanceTool\Logs">
+                            </div>
+                        </div>
+                        <div class="btn-group">
+                            <button class="btn btn-primary" onclick="saveConfig()">保存配置</button>
+                            <button class="btn btn-secondary" onclick="resetConfig()">恢复默认</button>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title">📋 执行计划编辑</div>
+                        <p style="color: var(--text-secondary); margin-bottom: 16px;">
+                            自定义"一键优化"的执行流程
+                        </p>
+                        <div class="task-list">
+                            <div class="task-item">
+                                <input type="checkbox" class="task-checkbox" checked>
+                                <div class="task-info">
+                                    <h4>驱动更新</h4>
+                                </div>
+                                <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 12px;">配置参数</button>
+                            </div>
+                            <div class="task-item">
+                                <input type="checkbox" class="task-checkbox" checked>
+                                <div class="task-info">
+                                    <h4>系统补丁安装</h4>
+                                </div>
+                                <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 12px;">配置参数</button>
+                            </div>
+                            <div class="task-item">
+                                <input type="checkbox" class="task-checkbox" checked>
+                                <div class="task-info">
+                                    <h4>禁用 USB 节能</h4>
+                                </div>
+                            </div>
+                            <div class="task-item">
+                                <input type="checkbox" class="task-checkbox" checked>
+                                <div class="task-info">
+                                    <h4>禁用 USB 重定向</h4>
+                                </div>
+                            </div>
+                            <div class="task-item">
+                                <input type="checkbox" class="task-checkbox" checked>
+                                <div class="task-info">
+                                    <h4>禁用睡眠/休眠</h4>
+                                </div>
+                            </div>
+                            <div class="task-item">
+                                <input type="checkbox" class="task-checkbox" checked>
+                                <div class="task-info">
+                                    <h4>设置高性能模式</h4>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="btn-group">
+                            <button class="btn btn-primary" onclick="savePlan()">保存计划</button>
+                            <button class="btn btn-secondary" onclick="exportPlan()">导出配置</button>
+                            <button class="btn btn-secondary" onclick="importPlan()">导入配置</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 页面导航
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('click', function() {
+                // 更新导航状态
+                document.querySelectorAll('.nav-item').forEach(nav => nav.classList.remove('active'));
+                this.classList.add('active');
+
+                // 切换页面
+                const pageId = this.dataset.page;
+                document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
+                document.getElementById(pageId).classList.add('active');
+
+                // 更新标题
+                const titles = {
+                    'dashboard': '仪表盘',
+                    'functions': '功能分区',
+                    'driver': '驱动管理',
+                    'power': '电源管理',
+                    'diagnostic': '故障诊断',
+                    'config': '高级配置'
+                };
+                document.getElementById('page-title').textContent = titles[pageId];
+            });
+        });
+
+        // 添加日志
+        function addLog(message, type = 'info') {
+            const logContainer = document.getElementById('log-container');
+            const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            entry.textContent = `[${time}] ${message}`;
+            logContainer.appendChild(entry);
+            logContainer.scrollTop = logContainer.scrollHeight;
+        }
+
+        // 一键优化
+        function startOptimization() {
+            const progressSection = document.getElementById('progress-section');
+            const progressBar = document.getElementById('progress-bar');
+            const progressText = document.getElementById('progress-text');
+            const progressPercent = document.getElementById('progress-percent');
+
+            progressSection.style.display = 'block';
+            addLog('开始执行一键优化流程', 'info');
+
+            const steps = [
+                { text: '正在检测产品型号...', percent: 10 },
+                { text: '正在下载驱动包...', percent: 30 },
+                { text: '正在安装驱动...', percent: 50 },
+                { text: '正在安装系统补丁...', percent: 65 },
+                { text: '正在配置电源管理...', percent: 80 },
+                { text: '正在禁用 USB 节能...', percent: 90 },
+                { text: '优化完成！', percent: 100 }
+            ];
+
+            let currentStep = 0;
+
+            function nextStep() {
+                if (currentStep < steps.length) {
+                    const step = steps[currentStep];
+                    progressText.textContent = step.text;
+                    progressPercent.textContent = step.percent + '%';
+                    progressBar.style.width = step.percent + '%';
+                    addLog(step.text, currentStep === steps.length - 1 ? 'success' : 'info');
+                    currentStep++;
+                    setTimeout(nextStep, 1500);
+                }
+            }
+
+            nextStep();
+        }
+
+        // 功能分区 - 执行所选操作
+        function executeSelected() {
+            const checkedTasks = document.querySelectorAll('#functions .task-checkbox:checked');
+            if (checkedTasks.length === 0) {
+                alert('请至少选择一个操作');
+                return;
+            }
+
+            const functionsLog = document.getElementById('functions-log');
+            functionsLog.innerHTML = '';
+
+            checkedTasks.forEach((task, index) => {
+                const taskName = task.parentElement.querySelector('h4').textContent;
+                setTimeout(() => {
+                    const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+                    const entry = document.createElement('div');
+                    entry.className = 'log-entry info';
+                    entry.textContent = `[${time}] 正在执行: ${taskName}`;
+                    functionsLog.appendChild(entry);
+                    functionsLog.scrollTop = functionsLog.scrollHeight;
+
+                    if (index === checkedTasks.length - 1) {
+                        setTimeout(() => {
+                            const successEntry = document.createElement('div');
+                            successEntry.className = 'log-entry success';
+                            successEntry.textContent = `[${new Date().toLocaleTimeString('zh-CN', { hour12: false })}] 所有操作执行完成`;
+                            functionsLog.appendChild(successEntry);
+                            functionsLog.scrollTop = functionsLog.scrollHeight;
+                        }, 1000);
+                    }
+                }, index * 1000);
+            });
+        }
+
+        function selectAll() {
+            document.querySelectorAll('#functions .task-checkbox').forEach(cb => cb.checked = true);
+        }
+
+        function clearAll() {
+            document.querySelectorAll('#functions .task-checkbox').forEach(cb => cb.checked = false);
+        }
+
+        // 驱动管理功能
+        function driverUpdate() {
+            addLog('开始在线更新驱动...', 'info');
+            setTimeout(() => addLog('驱动更新完成', 'success'), 2000);
+        }
+
+        function driverBackup() {
+            addLog('开始备份驱动...', 'info');
+            setTimeout(() => addLog('驱动备份完成', 'success'), 2000);
+        }
+
+        function driverInfo() {
+            addLog('查询驱动信息...', 'info');
+            setTimeout(() => addLog('驱动信息查询完成', 'success'), 1000);
+        }
+
+        // 电源管理功能
+        function setPowerMode(mode) {
+            const modes = { high: '高性能', balanced: '平衡', saver: '节能' };
+            addLog(`正在切换到${modes[mode]}模式...`, 'info');
+            setTimeout(() => addLog(`已切换到${modes[mode]}模式`, 'success'), 1000);
+        }
+
+        function disableUSBPower() {
+            addLog('正在禁用 USB 节能...', 'info');
+            setTimeout(() => addLog('USB 节能已禁用', 'success'), 1000);
+        }
+
+        function enableUSBPower() {
+            addLog('正在启用 USB 节能...', 'info');
+            setTimeout(() => addLog('USB 节能已启用', 'success'), 1000);
+        }
+
+        function queryUSBPower() {
+            addLog('查询 USB 节能状态...', 'info');
+            setTimeout(() => addLog('USB 节能状态: 已禁用', 'info'), 1000);
+        }
+
+        function disableSleep() {
+            addLog('正在禁用睡眠/休眠...', 'info');
+            setTimeout(() => addLog('睡眠/休眠已禁用', 'success'), 1000);
+        }
+
+        function enableSleep() {
+            addLog('正在启用睡眠/休眠...', 'info');
+            setTimeout(() => addLog('睡眠/休眠已启用', 'success'), 1000);
+        }
+
+        function rollback() {
+            if (confirm('确定要回滚所有电源和 USB 设置吗？')) {
+                addLog('正在回滚设置...', 'warning');
+                setTimeout(() => addLog('设置已回滚到默认状态', 'success'), 1500);
+            }
+        }
+
+        // 故障诊断功能
+        function collectBSOD() {
+            addLog('正在收集蓝屏日志...', 'info');
+            setTimeout(() => addLog('蓝屏日志收集完成', 'success'), 2000);
+        }
+
+        function setDumpType() {
+            addLog('设置转储类型为小内存转储', 'info');
+            setTimeout(() => addLog('转储类型设置完成', 'success'), 1000);
+        }
+
+        function queryDumpType() {
+            addLog('查询转储配置...', 'info');
+            setTimeout(() => addLog('当前转储类型: 小内存转储', 'info'), 1000);
+        }
+
+        // 配置管理功能
+        function saveConfig() {
+            addLog('正在保存配置...', 'info');
+            setTimeout(() => addLog('配置保存成功', 'success'), 1000);
+        }
+
+        function resetConfig() {
+            if (confirm('确定要恢复默认配置吗？')) {
+                addLog('正在恢复默认配置...', 'warning');
+                setTimeout(() => addLog('配置已恢复到默认值', 'success'), 1000);
+            }
+        }
+
+        function savePlan() {
+            addLog('正在保存执行计划...', 'info');
+            setTimeout(() => addLog('执行计划保存成功', 'success'), 1000);
+        }
+
+        function exportPlan() {
+            addLog('正在导出配置文件...', 'info');
+            setTimeout(() => addLog('配置文件已导出到: config/custom_plan.json', 'success'), 1000);
+        }
+
+        function importPlan() {
+            addLog('正在导入配置文件...', 'info');
+            setTimeout(() => addLog('配置文件导入成功', 'success'), 1000);
+        }
+    </script>
+</body>
+</html>

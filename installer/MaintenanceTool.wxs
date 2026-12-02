@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+    <Package Name="ADLINK Maintenance Tool" Manufacturer="ADLINK"
+             Version="$(var.ProductVersion)" UpgradeCode="7401717A-EF34-4809-8E57-325A4324FDA0"
+             Scope="perMachine" InstallerVersion="500">
+        <MajorUpgrade AllowSameVersionUpgrades="yes"
+                      DowngradeErrorMessage="A newer version of ADLINK Maintenance Tool is already installed." />
+        <MediaTemplate EmbedCab="yes" />
+        <StandardDirectory Id="ProgramFiles64Folder">
+            <Directory Id="INSTALLFOLDER" Name="ADLINK Maintenance Tool">
+                <Component Id="Application" Guid="35AB10D1-6FBE-4867-AD9D-4BB3144B158D">
+                    <File Id="Backend" Source="$(var.Payload)\adlink-maintenance-tool.exe" KeyPath="yes">
+                        <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder"
+                                  Name="ADLINK Maintenance Tool" Description="Open the ADLINK Maintenance Tool"
+                                  WorkingDirectory="INSTALLFOLDER" />
+                    </File>
+                </Component>
+                <Component Id="AdlinkModels" Guid="*"><File Source="$(var.Payload)\支持产品.psd1" /></Component>
+                <Directory Id="WebView2" Name="WebView2" />
+                <Directory Id="Scripts" Name="scripts">
+                    <Directory Id="DriverScripts" Name="driver">
+                        <Component Id="AdlinkCatalog" Guid="*"><File Source="$(var.Payload)\scripts\driver\adlink-packages.ps1" /></Component>
+                        <Component Id="AdlinkDriverDownload" Guid="*"><File Source="$(var.Payload)\scripts\driver\package-download.ps1" /></Component>
+                        <Component Id="DriverInventory" Guid="*"><File Source="$(var.Payload)\scripts\driver\driver-list.ps1" /></Component>
+                        <Component Id="DriverInstall" Guid="*"><File Source="$(var.Payload)\scripts\driver\driver-install.ps1" /></Component>
+                        <Component Id="OfflineDriverPackages" Guid="*"><File Source="$(var.Payload)\scripts\driver\driver-package-install.ps1" /></Component>
+                        <Component Id="DriverExport" Guid="*"><File Source="$(var.Payload)\scripts\driver\driver-export.ps1" /></Component>
+                    </Directory>
+                    <Directory Id="PatchScripts" Name="patch">
+                        <Component Id="OnlinePatch" Guid="*"><File Source="$(var.Payload)\scripts\patch\online-patch.ps1" /></Component>
+                        <Component Id="OfflinePatch" Guid="*"><File Source="$(var.Payload)\scripts\patch\offline-patch.ps1" /></Component>
+                        <Component Id="QueryAvailablePatches" Guid="*"><File Source="$(var.Payload)\scripts\patch\query-available.ps1" /></Component>
+                        <Component Id="QueryInstalledPatches" Guid="*"><File Source="$(var.Payload)\scripts\patch\query-installed.ps1" /></Component>
+                        <Component Id="PatchIdentity" Guid="*"><File Source="$(var.Payload)\scripts\patch\patch-identity.ps1" /></Component>
+                    </Directory>
+                    <Directory Id="Common" Name="common">
+                        <Component Id="Logger" Guid="*">
+                            <File Source="$(var.Payload)\scripts\common\logger.ps1" />
+                        </Component>
+                        <Component Id="AdminCheck" Guid="*">
+                            <File Source="$(var.Payload)\scripts\common\admin-check.ps1" />
+                        </Component>
+                        <Component Id="JsonOutput" Guid="*">
+                            <File Source="$(var.Payload)\scripts\common\json-output.ps1" />
+                        </Component>
+                    </Directory>
+                    <Directory Id="Power" Name="power">
+                        <Component Id="PowerPlan" Guid="*">
+                            <File Source="$(var.Payload)\scripts\power\power-plan.ps1" />
+                        </Component>
+                        <Component Id="QueryStatus" Guid="*">
+                            <File Source="$(var.Payload)\scripts\power\query-status.ps1" />
+                        </Component>
+                        <Component Id="Rollback" Guid="*">
+                            <File Source="$(var.Payload)\scripts\power\rollback.ps1" />
+                        </Component>
+                        <Component Id="SleepHibernate" Guid="*">
+                            <File Source="$(var.Payload)\scripts\power\sleep-hibernate.ps1" />
+                        </Component>
+                        <Component Id="UsbRedirection" Guid="*">
+                            <File Source="$(var.Payload)\scripts\power\usb-redirection.ps1" />
+                        </Component>
+                        <Component Id="UsbSelectiveSuspend" Guid="*">
+                            <File Source="$(var.Payload)\scripts\power\usb-selective-suspend.ps1" />
+                        </Component>
+                    </Directory>
+                    <Directory Id="RegistryPol" Name="registry-pol">
+                        <Component Id="GptUpdater" Guid="*">
+                            <File Source="$(var.Payload)\scripts\registry-pol\gpt-updater.ps1" />
+                        </Component>
+                        <Component Id="PolReader" Guid="*">
+                            <File Source="$(var.Payload)\scripts\registry-pol\pol-reader.ps1" />
+                        </Component>
+                        <Component Id="PolRemover" Guid="*">
+                            <File Source="$(var.Payload)\scripts\registry-pol\pol-remover.ps1" />
+                        </Component>
+                        <Component Id="PolWriter" Guid="*">
+                            <File Source="$(var.Payload)\scripts\registry-pol\pol-writer.ps1" />
+                        </Component>
+                    </Directory>
+                </Directory>
+            </Directory>
+        </StandardDirectory>
+        <StandardDirectory Id="ProgramMenuFolder" />
+        <Feature Id="MaintenanceTool" Title="ADLINK Maintenance Tool" Level="1">
+            <ComponentRef Id="Application" />
+            <ComponentGroupRef Id="FixedWebView2" />
+            <ComponentRef Id="AdlinkCatalog" />
+            <ComponentRef Id="AdlinkDriverDownload" />
+            <ComponentRef Id="AdlinkModels" />
+            <ComponentRef Id="DriverInventory" />
+            <ComponentRef Id="DriverExport" />
+            <ComponentRef Id="DriverInstall" />
+            <ComponentRef Id="OfflineDriverPackages" />
+            <ComponentRef Id="OnlinePatch" />
+            <ComponentRef Id="OfflinePatch" />
+            <ComponentRef Id="QueryAvailablePatches" />
+            <ComponentRef Id="QueryInstalledPatches" />
+            <ComponentRef Id="PatchIdentity" />
+            <ComponentRef Id="Logger" />
+            <ComponentRef Id="AdminCheck" />
+            <ComponentRef Id="JsonOutput" />
+            <ComponentRef Id="PowerPlan" />
+            <ComponentRef Id="QueryStatus" />
+            <ComponentRef Id="Rollback" />
+            <ComponentRef Id="SleepHibernate" />
+            <ComponentRef Id="UsbRedirection" />
+            <ComponentRef Id="UsbSelectiveSuspend" />
+            <ComponentRef Id="GptUpdater" />
+            <ComponentRef Id="PolReader" />
+            <ComponentRef Id="PolRemover" />
+            <ComponentRef Id="PolWriter" />
+        </Feature>
+    </Package>
+    <Fragment>
+        <ComponentGroup Id="FixedWebView2" Directory="WebView2">
+            <Files Include="!(bindpath.WebView2)\**" />
+        </ComponentGroup>
+    </Fragment>
+</Wix>

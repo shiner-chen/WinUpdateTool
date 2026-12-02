@@ -1,0 +1,75 @@
+﻿#Requires -Version 5.1
+[CmdletBinding()]
+param(
+    [ValidateSet('arm64', 'x64')]
+    [string[]]$Architecture = @('arm64', 'x64'),
+    [string]$Wix = 'wix.exe',
+    [Parameter(Mandatory=$true)]
+    [string]$WebView2Root,
+    [string]$OutputDirectory = (Join-Path $PSScriptRoot '..\dist'),
+    [switch]$Offline
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+$wixPath = (Get-Command $Wix -CommandType Application).Source
+$runtimeRoot = (Resolve-Path -LiteralPath $WebView2Root).ProviderPath
+$repo = Split-Path -Parent $PSScriptRoot
+$backend = Join-Path $repo 'backend'
+$manifest = Get-Content -LiteralPath (Join-Path $backend 'Cargo.toml') -Raw
+$version = [regex]::Match($manifest, '(?m)^version\s*=\s*"(\d+\.\d+\.\d+)"').Groups[1].Value
+if (-not $version) { throw 'Cargo.toml must define a three-part MSI product version.' }
+$tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\') + '\'
+$workspace = Join-Path $tempRoot ('adlink-msi-' + [guid]::NewGuid().ToString('N'))
+$targets = @{ arm64 = 'aarch64-pc-windows-msvc'; x64 = 'x86_64-pc-windows-msvc' }
+$backendTarget = Join-Path $workspace 'target'
+New-Item -ItemType Directory -Path $workspace, $OutputDirectory -Force | Out-Null
+try {
+    $source = Join-Path $workspace 'MaintenanceTool.wxs'
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'MaintenanceTool.wxs') -Destination $source
+    $payload = Join-Path $workspace 'payload'
+    New-Item -ItemType Directory -Path $payload | Out-Null
+    Copy-Item -LiteralPath (Join-Path $repo 'scripts') -Destination $payload -Recurse
+    Copy-Item -LiteralPath (Join-Path $repo '支持产品.psd1') -Destination $payload
+
+    foreach ($arch in $Architecture) {
+        $target = $targets[$arch]
+        $runtime = Join-Path $runtimeRoot $arch
+        $runtimeExe = Join-Path $runtime 'msedgewebview2.exe'
+        if (-not (Test-Path -LiteralPath $runtimeExe -PathType Leaf)) {
+            throw "Extract the fixed WebView2 runtime for $arch into $runtime."
+        }
+        Push-Location -LiteralPath $backend
+        try {
+            $cargoArgs = @('build', '--release', '--locked', '--features', 'desktop', '--target', $target, '--target-dir', $backendTarget)
+            if ($Offline) { $cargoArgs += '--offline' }
+            & cargo @cargoArgs
+            if ($LASTEXITCODE -ne 0) { throw "Cargo build failed for $target ($LASTEXITCODE)." }
+        }
+        finally {
+            Pop-Location
+        }
+
+        $binary = Join-Path $backendTarget "$target\release\adlink-maintenance-tool.exe"
+        Copy-Item -LiteralPath $binary -Destination $payload -Force
+        $name = 'AdlinkMaintenanceTool_v{0}_{1}.msi' -f $version, $arch
+        $msi = Join-Path $workspace $name
+        Push-Location -LiteralPath $workspace
+        try {
+            & $wixPath build -arch $arch -d "ProductVersion=$version" -d "Payload=$payload" -bindpath "WebView2=$runtime" -pdbtype none -o $msi $source
+            if ($LASTEXITCODE -ne 0) { throw "WiX build failed for $arch ($LASTEXITCODE)." }
+        }
+        finally {
+            Pop-Location
+        }
+        Copy-Item -LiteralPath $msi -Destination $OutputDirectory -Force
+        Get-Item -LiteralPath (Join-Path $OutputDirectory $name)
+    }
+}
+finally {
+    $resolved = (Resolve-Path -LiteralPath $workspace).ProviderPath
+    if ($resolved.StartsWith($tempRoot, [StringComparison]::OrdinalIgnoreCase)) {
+        Remove-Item -LiteralPath $resolved -Recurse -Force
+    }
+}
