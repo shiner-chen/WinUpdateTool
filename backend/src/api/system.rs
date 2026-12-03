@@ -1,5 +1,9 @@
-use actix_web::{get, web, HttpResponse, Responder};
+use std::time::Duration;
+
+use actix_web::{get, web, HttpRequest, HttpResponse, Responder};
 use tracing::info;
+
+use super::script::{is_local_request, run_script};
 
 use crate::models::response::ApiResponse;
 use crate::services::script_executor::ScriptExecutor;
@@ -25,6 +29,21 @@ async fn get_status() -> impl Responder {
     }
 }
 
+#[get("/system/network-power")]
+async fn network_power(req: HttpRequest) -> HttpResponse {
+    if !is_local_request(&req) {
+        return HttpResponse::Forbidden().finish();
+    }
+    let (status, result) = run_script(
+        "system/network-power.ps1",
+        vec![],
+        Some(Duration::from_secs(30)),
+        |_| {},
+    )
+    .await;
+    HttpResponse::build(status).json(result)
+}
+
 pub fn configure(cfg: &mut web::ServiceConfig) {
-    cfg.service(get_status);
+    cfg.service(get_status).service(network_power);
 }

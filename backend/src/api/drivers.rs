@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use actix_web::{get, post, web, HttpRequest, HttpResponse};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use super::script::{is_local_request, run_script, run_script_request, MaintenanceLock};
 use crate::models::response::ApiResponse;
@@ -9,6 +9,20 @@ use crate::models::response::ApiResponse;
 #[derive(Deserialize)]
 struct BackupRequest {
     backup_path: String,
+    #[serde(default, deserialize_with = "deserialize_inf_names")]
+    inf_names: Option<Vec<String>>,
+}
+
+fn deserialize_inf_names<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Vec<String>>, D::Error> {
+    Vec::deserialize(deserializer).map(Some)
+}
+
+fn is_published_inf_name(name: &str) -> bool {
+    name.strip_prefix("oem")
+        .and_then(|name| name.strip_suffix(".inf"))
+        .is_some_and(|digits| {
+            (1..=10).contains(&digits.len()) && digits.bytes().all(|byte| byte.is_ascii_digit())
+        })
 }
 
 #[get("/drivers/list")]
@@ -32,23 +46,35 @@ async fn backup(
     body: web::Json<BackupRequest>,
     lock: MaintenanceLock,
 ) -> HttpResponse {
-    let path = body.into_inner().backup_path;
+    let BackupRequest { backup_path: path, inf_names } = body.into_inner();
     if !is_windows_drive_path(&path) {
         return HttpResponse::BadRequest().json(ApiResponse::<()>::err(
             "请输入 Windows 本地备份目录的绝对路径",
         ));
     }
 
-    run_script_request(
-        req,
-        lock,
-        "driver/driver-export.ps1",
-        vec!["-Destination".into(), path],
-        None,
-        None,
-        None,
-    )
-    .await
+    let mut args = vec!["-Destination".into(), path];
+    let input = if let Some(mut names) = inf_names {
+        for name in &mut names {
+            name.make_ascii_lowercase();
+        }
+        if names.is_empty() || names.iter().any(|name| !is_published_inf_name(name)) {
+            return HttpResponse::BadRequest()
+                .json(ApiResponse::<()>::err("请勾选有效的第三方驱动"));
+        }
+        names.sort_unstable();
+        names.dedup();
+        args.push("-Selected".into());
+        match serde_json::to_string(&names) {
+            Ok(input) => Some(input),
+            Err(_) => return HttpResponse::InternalServerError()
+                .json(ApiResponse::<()>::err("无法准备驱动备份请求")),
+        }
+    } else {
+        None
+    };
+
+    run_script_request(req, lock, "driver/driver-export.ps1", args, None, None, input).await
 }
 
 #[derive(Deserialize)]
@@ -178,6 +204,8 @@ struct DownloadRequest {
     package_id: i32,
     directory: Option<String>,
     credentials: AdlinkCredentials,
+    #[serde(default)]
+    install: bool,
 }
 
 #[post("/drivers/download")]
@@ -199,6 +227,9 @@ async fn download(
         "-Category".into(), body.category,
         "-PackageId".into(), body.package_id.to_string(),
     ];
+    if body.install {
+        args.push("-Install".into());
+    }
     if let Some(directory) = body.directory {
         if !is_windows_drive_path(&directory) {
             return HttpResponse::BadRequest()
@@ -229,4 +260,33 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
         .service(install_packages)
         .service(catalog)
         .service(download);
+}
+
+#[cfg(test)]
+mod tests {
+    use actix_web::{http::StatusCode, test, App};
+
+    use super::*;
+
+    #[actix_web::test]
+    async fn rejects_empty_selections_and_non_oem_inf_names() {
+        let lock = web::Data::new(tokio::sync::Mutex::new(()));
+        let app = test::init_service(App::new().app_data(lock).service(backup)).await;
+        for inf_names in [
+            serde_json::Value::Null,
+            serde_json::json!([]),
+            serde_json::json!(["*"]),
+            serde_json::json!(["oem2.inf", "..\\oem1.inf"]),
+        ] {
+            let request = test::TestRequest::post()
+                .uri("/drivers/backup")
+                .set_json(serde_json::json!({
+                    "backup_path": "C:\\DriverBackup",
+                    "inf_names": inf_names,
+                }))
+                .to_request();
+            let response = test::call_service(&app, request).await;
+            assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        }
+    }
 }

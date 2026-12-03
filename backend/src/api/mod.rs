@@ -4,3 +4,4 @@ pub mod patches;
 pub mod power;
 pub mod system;
 mod script;
+pub mod plan;

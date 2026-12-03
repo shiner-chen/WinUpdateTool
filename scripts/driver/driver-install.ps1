@@ -14,34 +14,8 @@ Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot '..\common\json-output.ps1')
 . (Join-Path $PSScriptRoot '..\common\logger.ps1')
 $logFile = Get-MaintenanceLogPath 'driver-install.log'
+. (Join-Path $PSScriptRoot 'driver-package-install.ps1')
 $pendingName = '.WinUpdateTool.DriverBackup.pending'
-
-function Install-DriverInfFile {
-    param([IO.FileInfo]$File)
-
-    $tool = Join-Path $env:SystemRoot 'System32\pnputil.exe'
-    $output = @(& $tool /add-driver $file.FullName /install | ForEach-Object {
-        if ($_ -ne '') {
-            Write-Log -LogFile $logFile -Level INFO -Message $_
-            $_
-        }
-    })
-    $code = $LASTEXITCODE
-    $status = switch ($code) {
-        0 { 'processed' }
-        3010 { 'processed' }
-        259 {
-            if ($output -match '已成功添加驱动程序(?:程序)?包|Driver package added successfully|already in the driver store') {
-                'processed'
-            } else { 'failed' }
-        }
-        default { 'failed' }
-    }
-    if ($status -eq 'failed') {
-        Write-Log -LogFile $logFile -Level WARN -Message "$($file.Name) 未完成（PnPUtil 退出码 $code）。"
-    }
-    @{ path = $file.FullName; status = $status; exit_code = $code }
-}
 
 try {
     if (-not (Test-IsAdmin)) {
@@ -63,7 +37,6 @@ try {
 
     if ($Packages) {
         $logFile = Get-MaintenanceLogPath 'driver-package-install.log'
-        . (Join-Path $PSScriptRoot 'driver-package-install.ps1')
         Install-OfflineDriverPackages -Root $root
         return
     }

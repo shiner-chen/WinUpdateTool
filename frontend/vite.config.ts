@@ -6,10 +6,10 @@ export default defineConfig({
     cssCodeSplit: false,
     sourcemap: false,
     rollupOptions: {
-      input: 'src/diagnostic/main.tsx',
+      input: 'src/main.ts',
       output: {
-        entryFileNames: 'diagnostic.js',
-        assetFileNames: 'diagnostic[extname]',
+        entryFileNames: 'app.js',
+        assetFileNames: 'app[extname]',
         inlineDynamicImports: true,
       },
     },

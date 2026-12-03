@@ -172,6 +172,30 @@
             gap: 16px;
         }
 
+        .status-item {
+            position: relative;
+            padding-inline-end: 46px;
+        }
+
+        .status-retry {
+            position: absolute;
+            inset: auto 9px 9px auto;
+            display: grid;
+            place-items: center;
+            width: 32px;
+            height: 32px;
+            border: 1px solid #d6e2e4;
+            border-radius: 8px;
+            background: #f3f8f8;
+            color: #136763;
+            font: 22px/1 system-ui, sans-serif;
+            cursor: pointer;
+        }
+
+        .status-retry:hover { background: #e2f1ef; }
+        .status-retry:focus-visible { outline: 2px solid #136763; outline-offset: 2px; }
+        .status-retry[aria-disabled="true"] { opacity: .55; cursor: progress; }
+
         .status-icon {
             width: 48px;
             height: 48px;
@@ -239,12 +263,12 @@
             box-shadow: 0 4px 12px rgba(0, 102, 204, 0.3);
         }
 
-        .btn-optimize:hover {
+        .btn-optimize:not(:disabled):hover {
             transform: translateY(-2px);
             box-shadow: 0 6px 16px rgba(0, 102, 204, 0.4);
         }
 
-        .btn-optimize:active {
+        .btn-optimize:not(:disabled):active {
             transform: translateY(0);
         }
 
@@ -307,6 +331,11 @@
             color: var(--text-secondary);
         }
 
+        .btn-optimize:disabled {
+            opacity: 0.6;
+            cursor: default;
+        }
+
         /* 进度条 */
         .progress-section {
             margin-top: 24px;
@@ -339,35 +368,37 @@
         }
 
         .log-container {
-            background: #1e1e1e;
-            color: #d4d4d4;
-            border-radius: 6px;
-            padding: 16px;
-            height: 200px;
-            overflow-y: auto;
-            font-family: 'Consolas', 'Monaco', monospace;
+            background: var(--bg-main);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px 16px;
+            min-height: 76px;
+            max-height: 240px;
+            overflow: auto;
+            font-family: Consolas, "Segoe UI", monospace;
             font-size: 13px;
-            line-height: 1.6;
+            line-height: 1.65;
+            overflow-wrap: anywhere;
         }
 
-        .log-entry {
-            margin-bottom: 4px;
-        }
+        .log-entry + .log-entry { margin-top: 4px; }
+        .log-entry.info { color: #21568a; }
+        .log-entry.success { color: #226749; }
+        .log-entry.warning { color: #835414; }
+        .log-entry.error { color: #9f313c; }
 
-        .log-entry.info {
-            color: #4fc3f7;
-        }
-
-        .log-entry.success {
-            color: #81c784;
-        }
-
-        .log-entry.warning {
-            color: #ffb74d;
-        }
-
-        .log-entry.error {
-            color: #e57373;
+        .log-container details { margin: 4px 0 8px 12px; }
+        .log-container summary { color: var(--primary-hover); cursor: pointer; }
+        .log-container pre {
+            margin-top: 6px;
+            padding: 8px 10px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font: inherit;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
         }
 
         .patch-list { list-style: none; margin: 10px 0 16px; }
@@ -375,6 +406,97 @@
         .patch-directory-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
         .patch-directory { flex: 1 1 240px; min-width: 0; max-width: 440px; padding: 8px; font: inherit; }
         .patch-status { margin: 10px 0; color: var(--text-secondary); }
+
+        #driver [hidden] { display: none !important; }
+        #driver button:disabled { opacity: 0.55; cursor: default; }
+        .driver-catalog-card { border-top: 3px solid var(--primary); }
+        .driver-catalog-header {
+            display: flex;
+            align-items: baseline;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 8px 20px;
+        }
+        .driver-catalog-header a {
+            color: var(--primary);
+            font-size: 14px;
+            text-decoration-thickness: 1px;
+            text-underline-offset: 3px;
+        }
+        .driver-catalog-filters {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: end;
+            gap: 12px;
+        }
+        .driver-catalog-filters .driver-field { flex: 0 1 210px; }
+        .driver-field {
+            display: grid;
+            gap: 6px;
+            min-width: 0;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        .driver-field input, .driver-field select {
+            width: 100%;
+            min-width: 0;
+            min-height: 40px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 8px 12px;
+            background: white;
+            color: var(--text-primary);
+            font: inherit;
+        }
+        .driver-catalog-card :is(input, select, button, a):focus-visible,
+        .driver-options input:focus-visible, .driver-check-all input:focus-visible {
+            outline: 2px solid var(--primary);
+            outline-offset: 2px;
+        }
+        .driver-selection-header {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 8px 16px;
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+        .driver-selection-header h4 { color: var(--text-primary); }
+        .driver-options { display: grid; gap: 8px; list-style: none; margin: 10px 0 18px; }
+        .driver-package-grid {
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+            align-items: stretch;
+        }
+        .driver-option {
+            display: flex;
+            height: 100%;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 11px 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: #fbfcfe;
+            cursor: pointer;
+        }
+        .driver-option:hover, .driver-option:has(input:checked) { border-color: #7eabe4; background: #edf5ff; }
+        .driver-option:has(input:disabled) { cursor: default; }
+        .driver-option input, .driver-check-all input { flex: none; accent-color: var(--primary); }
+        .driver-option input { width: 16px; height: 16px; margin-top: 2px; }
+        .driver-option-name { display: block; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+        .driver-option-meta { display: block; margin-top: 3px; font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
+        .driver-download-fields {
+            display: grid;
+            gap: 14px;
+            padding: 16px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: #f6f8fb;
+        }
+        .driver-credentials { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
+        .driver-directory { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+        .driver-actions, .driver-check-all { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+        #driver-download-progress { width: 100%; margin-top: 14px; accent-color: var(--primary); }
 
         /* 按钮组 */
         .btn-group {
@@ -590,8 +712,8 @@
             }
         }
     </style>
-    <link rel="stylesheet" href="/assets/diagnostic.css">
-    <script type="module" src="/assets/diagnostic.js"></script>
+    <link rel="stylesheet" href="/assets/app.css">
+    <script type="module" src="/assets/app.js"></script>
 </head>
 <body>
     <div class="app">
@@ -654,6 +776,7 @@
                                 <h3>本机第三方驱动</h3>
                                 <p id="dashboard-drivers-status" role="status">正在读取…</p>
                             </div>
+                            <button class="status-retry" type="button" id="dashboard-drivers-retry" aria-disabled="true" title="重新查询本机第三方驱动" aria-label="重新查询本机第三方驱动"><span aria-hidden="true">↻</span></button>
                         </div>
                         <div class="status-item">
                             <div class="status-icon info" id="dashboard-patches-icon" aria-hidden="true">ℹ</div>
@@ -661,46 +784,51 @@
                                 <h3>系统补丁</h3>
                                 <p id="dashboard-patches-status" role="status">正在查询…</p>
                             </div>
+                            <button class="status-retry" type="button" id="dashboard-patches-retry" aria-disabled="true" title="重新查询系统补丁" aria-label="重新查询系统补丁"><span aria-hidden="true">↻</span></button>
                         </div>
                         <div class="status-item">
                             <div class="status-icon info">⚡</div>
                             <div class="status-info">
                                 <h3>电源模式</h3>
-                                <p data-power-status="plan">读取中…</p>
+                                <p id="dashboard-plan-status" role="status" data-power-status="plan">读取中…</p>
                             </div>
+                            <button class="status-retry" type="button" id="dashboard-plan-retry" aria-disabled="true" title="重新查询电源模式" aria-label="重新查询电源模式"><span aria-hidden="true">↻</span></button>
                         </div>
                         <div class="status-item">
                             <div class="status-icon info">🔌</div>
                             <div class="status-info">
                                 <h3>USB 节能</h3>
-                                <p data-power-status="usb">读取中…</p>
+                                <p id="dashboard-usb-status" role="status" data-power-status="usb">读取中…</p>
                             </div>
+                            <button class="status-retry" type="button" id="dashboard-usb-retry" aria-disabled="true" title="重新查询USB 节能" aria-label="重新查询USB 节能"><span aria-hidden="true">↻</span></button>
                         </div>
                         <div class="status-item">
                             <div class="status-icon info">💤</div>
                             <div class="status-info">
                                 <h3>自动睡眠</h3>
-                                <p data-power-status="sleep">读取中…</p>
+                                <p id="dashboard-sleep-status" role="status" data-power-status="sleep">读取中…</p>
                             </div>
+                            <button class="status-retry" type="button" id="dashboard-sleep-retry" aria-disabled="true" title="重新查询自动睡眠" aria-label="重新查询自动睡眠"><span aria-hidden="true">↻</span></button>
                         </div>
                         <div class="status-item">
                             <div class="status-icon info">💤</div>
                             <div class="status-info">
                                 <h3>自动休眠</h3>
-                                <p data-power-status="hibernate">读取中…</p>
+                                <p id="dashboard-hibernate-status" role="status" data-power-status="hibernate">读取中…</p>
                             </div>
+                            <button class="status-retry" type="button" id="dashboard-hibernate-retry" aria-disabled="true" title="重新查询自动休眠" aria-label="重新查询自动休眠"><span aria-hidden="true">↻</span></button>
                         </div>
                     </div>
                     <p data-power-status="message" role="status"></p>
 
                     <div class="card optimize-section">
                         <h3>🚀 一键优化</h3>
-                        <p>流程演示包含驱动更新、系统补丁、禁用节能和高性能模式</p>
-                        <button class="btn-optimize" onclick="startOptimization()">开始优化</button>
+                        <p>按下方默认执行计划逐项运行，结果显示在执行日志中。</p>
+                        <button class="btn-optimize" id="start-optimization" data-action="optimize" disabled>开始优化</button>
 
                         <div id="progress-section" class="progress-section" style="display: none;">
                             <div class="progress-info">
-                                <span id="progress-text">正在检测系统...</span>
+                                <span id="progress-text" role="status">等待执行</span>
                                 <span id="progress-percent">0%</span>
                             </div>
                             <div class="progress-bar-container">
@@ -711,66 +839,12 @@
 
                     <div class="card">
                         <div class="card-title">📋 默认执行计划</div>
-                        <div class="task-list">
-                            <div class="task-item">
-                                <input type="checkbox" class="task-checkbox" checked disabled>
-                                <div class="task-info">
-                                    <h4>驱动更新</h4>
-                                    <p>从 ADLINK 官网下载并安装最新驱动</p>
-                                </div>
-                                <span class="task-status enabled">已启用</span>
-                            </div>
-                            <div class="task-item">
-                                <input type="checkbox" class="task-checkbox" checked disabled>
-                                <div class="task-info">
-                                    <h4>系统补丁安装</h4>
-                                    <p>安装 Windows 系统更新</p>
-                                </div>
-                                <span class="task-status enabled">已启用</span>
-                            </div>
-                            <div class="task-item">
-                                <input type="checkbox" class="task-checkbox" checked disabled>
-                                <div class="task-info">
-                                    <h4>禁用 USB 节能</h4>
-                                    <p>关闭 USB 选择性挂起和设备节能</p>
-                                </div>
-                                <span class="task-status enabled">已启用</span>
-                            </div>
-                            <div class="task-item">
-                                <input type="checkbox" class="task-checkbox" checked disabled>
-                                <div class="task-info">
-                                    <h4>禁用 USB 重定向</h4>
-                                    <p>关闭 RemoteFX USB 设备重定向</p>
-                                </div>
-                                <span class="task-status enabled">已启用</span>
-                            </div>
-                            <div class="task-item">
-                                <input type="checkbox" class="task-checkbox" checked disabled>
-                                <div class="task-info">
-                                    <h4>禁用睡眠/休眠</h4>
-                                    <p>关闭系统睡眠和休眠功能</p>
-                                </div>
-                                <span class="task-status enabled">已启用</span>
-                            </div>
-                            <div class="task-item">
-                                <input type="checkbox" class="task-checkbox" checked disabled>
-                                <div class="task-info">
-                                    <h4>设置高性能模式</h4>
-                                    <p>将电源计划切换为高性能</p>
-                                </div>
-                                <span class="task-status enabled">已启用</span>
-                            </div>
-                        </div>
+                        <div class="task-list" id="dashboard-plan-list" aria-live="polite"></div>
                     </div>
 
                     <div class="card log-section">
                         <div class="card-title">📄 执行日志</div>
-                        <div class="log-container" id="log-container">
-                            <div class="log-entry info">[2026-12-01 10:30:15] 系统启动完成</div>
-                            <div class="log-entry success">[2026-12-01 10:30:16] 检测到产品型号: IMB-C47</div>
-                            <div class="log-entry info">[2026-12-01 10:30:17] 加载配置文件: config/default_plan.json</div>
-                            <div class="log-entry success">[2026-12-01 10:30:18] 准备就绪，等待用户操作</div>
-                        </div>
+                        <div class="log-container" id="log-container" role="log" aria-label="计划执行日志"></div>
                     </div>
                 </div>
 
@@ -784,21 +858,21 @@
                             </div>
                             <div class="task-list">
                                 <div class="task-item">
-                                    <input type="checkbox" class="task-checkbox" id="task-driver-update">
+                                    <input type="checkbox" class="task-checkbox" id="task-driver-update" data-function-task="driver_update">
                                     <div class="task-info">
                                         <h4>驱动更新</h4>
-                                        <p>在线下载最新驱动</p>
+                                        <p>请在「驱动管理」中选择并下载驱动包</p>
                                     </div>
                                 </div>
                                 <div class="task-item">
-                                    <input type="checkbox" class="task-checkbox" id="task-driver-backup">
+                                    <input type="checkbox" class="task-checkbox" id="task-driver-backup" data-function-task="driver_backup">
                                     <div class="task-info">
                                         <h4>驱动备份</h4>
-                                        <p>备份当前驱动</p>
+                                        <p>备份全部第三方驱动到「驱动管理」中设置的目录</p>
                                     </div>
                                 </div>
                                 <div class="task-item">
-                                    <input type="checkbox" class="task-checkbox" id="task-driver-info">
+                                    <input type="checkbox" class="task-checkbox" id="task-driver-info" data-function-task="driver_inventory">
                                     <div class="task-info">
                                         <h4>查询驱动信息</h4>
                                         <p>显示已安装驱动</p>
@@ -814,14 +888,14 @@
                             </div>
                             <div class="task-list">
                                 <div class="task-item">
-                                    <input type="checkbox" class="task-checkbox" id="task-patch-install">
+                                    <input type="checkbox" class="task-checkbox" id="task-patch-install" data-function-task="patch_install">
                                     <div class="task-info">
                                         <h4>安装补丁</h4>
-                                        <p>安装 Windows 更新</p>
+                                        <p>下载并安装可用更新，安装时会接受更新的许可条款</p>
                                     </div>
                                 </div>
                                 <div class="task-item">
-                                    <input type="checkbox" class="task-checkbox" id="task-patch-query">
+                                    <input type="checkbox" class="task-checkbox" id="task-patch-query" data-function-task="patch_installed">
                                     <div class="task-info">
                                         <h4>查询已安装补丁</h4>
                                         <p>显示补丁列表</p>
@@ -837,24 +911,24 @@
                             </div>
                             <div class="task-list">
                                 <div class="task-item">
-                                    <input type="checkbox" class="task-checkbox" id="task-usb-power">
+                                    <input type="checkbox" class="task-checkbox" id="task-performance" data-function-task="set_high_performance">
+                                    <div class="task-info">
+                                        <h4>高性能模式</h4>
+                                        <p>切换电源计划</p>
+                                    </div>
+                                </div>
+                                <div class="task-item">
+                                    <input type="checkbox" class="task-checkbox" id="task-usb-power" data-function-task="disable_usb_power_save">
                                     <div class="task-info">
                                         <h4>禁用 USB 节能</h4>
                                         <p>关闭 USB 选择性挂起</p>
                                     </div>
                                 </div>
                                 <div class="task-item">
-                                    <input type="checkbox" class="task-checkbox" id="task-sleep">
+                                    <input type="checkbox" class="task-checkbox" id="task-sleep" data-function-task="disable_sleep">
                                     <div class="task-info">
                                         <h4>禁用睡眠/休眠</h4>
                                         <p>关闭系统睡眠</p>
-                                    </div>
-                                </div>
-                                <div class="task-item">
-                                    <input type="checkbox" class="task-checkbox" id="task-performance">
-                                    <div class="task-info">
-                                        <h4>高性能模式</h4>
-                                        <p>切换电源计划</p>
                                     </div>
                                 </div>
                             </div>
@@ -867,17 +941,17 @@
                             </div>
                             <div class="task-list">
                                 <div class="task-item">
-                                    <input type="checkbox" class="task-checkbox" id="task-bsod">
+                                    <input type="checkbox" class="task-checkbox" id="task-bsod" data-function-task="collect_bsod">
                                     <div class="task-info">
                                         <h4>收集蓝屏日志</h4>
-                                        <p>收集转储文件</p>
+                                        <p>请在「故障诊断」中选择转储文件并导出</p>
                                     </div>
                                 </div>
                                 <div class="task-item">
-                                    <input type="checkbox" class="task-checkbox" id="task-sysinfo">
+                                    <input type="checkbox" class="task-checkbox" id="task-sysinfo" data-function-task="system_information">
                                     <div class="task-info">
                                         <h4>查询系统信息</h4>
-                                        <p>显示硬件详情</p>
+                                        <p>显示 Windows、处理器、内存和 BIOS 信息</p>
                                     </div>
                                 </div>
                             </div>
@@ -885,55 +959,67 @@
                     </div>
 
                     <div class="btn-group">
-                        <button class="btn btn-primary" onclick="executeSelected()">执行所选操作</button>
-                        <button class="btn btn-secondary" onclick="selectAll()">全选</button>
-                        <button class="btn btn-secondary" onclick="clearAll()">清空</button>
+                        <button class="btn btn-primary" data-action="execute-selected">执行所选操作</button>
+                        <button class="btn btn-secondary" data-action="select-all">全选</button>
+                        <button class="btn btn-secondary" data-action="clear-all">清空</button>
                     </div>
 
                     <div class="card log-section" style="margin-top: 24px;">
                         <div class="card-title">📄 执行日志</div>
-                        <div class="log-container" id="functions-log">
-                            <div class="log-entry info">[系统] 请选择需要执行的操作</div>
+                        <div class="log-container" id="functions-log" role="log" aria-label="所选操作执行日志">
+                            <div class="log-entry info">请选择需要执行的操作。</div>
                         </div>
                     </div>
                 </div>
 
                 <!-- 驱动管理页面 -->
                 <div class="page" id="driver">
-                    <div class="card">
-                        <div class="card-title">ADLINK 官网驱动</div>
-                        <form id="driver-catalog-form">
-                            <div class="patch-directory-picker">
-                                <label for="driver-catalog-model">型号</label>
+                    <div class="card driver-catalog-card">
+                        <header class="driver-catalog-header">
+                            <h3 class="card-title">ADLINK 官网驱动</h3>
+                            <a id="driver-catalog-link" target="_blank" rel="noopener noreferrer" hidden>在 ADLINK 官网查看 ↗</a>
+                        </header>
+                        <form id="driver-catalog-form" class="driver-catalog-filters">
+                            <label class="driver-field">型号
                                 <select id="driver-catalog-model" data-driver-control><option value="">自动识别</option></select>
-                                <label for="driver-catalog-windows">系统</label>
+                            </label>
+                            <label class="driver-field">系统
                                 <select id="driver-catalog-windows" data-driver-control>
                                     <option value="">本机系统</option>
                                     <option>Windows 10</option>
                                     <option>Windows 11</option>
                                 </select>
-                            </div>
+                            </label>
                             <button class="btn btn-secondary" data-driver-control type="submit">查询官网目录</button>
-                            <a id="driver-catalog-link" target="_blank" rel="noopener noreferrer" hidden>打开 ADLINK 官网登录与下载</a>
                         </form>
                         <p class="patch-status" id="driver-catalog-status" role="status"></p>
                         <form id="driver-download-form" hidden autocomplete="off">
-                            <div class="patch-directory-picker">
-                                <label for="driver-catalog-list">驱动包</label>
-                                <select id="driver-catalog-list" data-driver-control required></select>
+                            <div class="driver-selection-header">
+                                <h4 id="driver-package-label">可用驱动包</h4>
+                                <span id="driver-package-count" role="status"></span>
                             </div>
-                            <div class="patch-directory-picker">
-                                <label for="driver-download-email">ADLINK 邮箱</label>
-                                <input id="driver-download-email" class="patch-directory" type="email" maxlength="254" data-driver-control required>
-                                <label for="driver-download-password">密码</label>
-                                <input id="driver-download-password" class="patch-directory" type="password" maxlength="1024" data-driver-control required>
+                            <ul id="driver-catalog-list" class="driver-options driver-package-grid" aria-labelledby="driver-package-label"></ul>
+                            <div class="driver-download-fields">
+                                <div class="driver-credentials">
+                                    <label class="driver-field">ADLINK 邮箱
+                                        <input id="driver-download-email" type="email" maxlength="254" autocomplete="username" data-driver-control required>
+                                    </label>
+                                    <label class="driver-field">密码
+                                        <input id="driver-download-password" type="password" maxlength="1024" autocomplete="current-password" data-driver-control required>
+                                    </label>
+                                </div>
+                                <div class="driver-field">
+                                    <label for="driver-download-path">保存目录</label>
+                                    <div class="driver-directory">
+                                        <input id="driver-download-path" data-driver-control placeholder="%LOCALAPPDATA%\ADLINK Maintenance Tool\Drivers">
+                                        <button class="btn btn-secondary" id="browse-driver-download" data-driver-control type="button">浏览…</button>
+                                    </div>
+                                </div>
+                                <div class="driver-actions">
+                                    <button id="driver-download-selected" class="btn btn-secondary" data-driver-control type="submit" disabled>下载所选</button>
+                                    <button id="driver-install-selected" class="btn btn-primary" data-driver-control type="submit" disabled>下载并安装所选</button>
+                                </div>
                             </div>
-                            <div class="patch-directory-picker">
-                                <label for="driver-download-path">保存目录</label>
-                                <input id="driver-download-path" class="patch-directory" data-driver-control placeholder="%LOCALAPPDATA%\ADLINK Maintenance Tool\Drivers">
-                                <button class="btn btn-secondary" id="browse-driver-download" data-driver-control type="button">浏览</button>
-                            </div>
-                            <button class="btn btn-primary" data-driver-control type="submit">登录并下载</button>
                         </form>
                         <progress id="driver-download-progress" aria-label="驱动下载进度" max="100" hidden></progress>
                         <p class="patch-status" id="driver-download-status" role="status"></p>
@@ -943,7 +1029,11 @@
                         <div class="card-title">本机第三方驱动</div>
                         <button class="btn btn-secondary" id="query-drivers" data-driver-control type="button">查询驱动</button>
                         <p class="patch-status" id="driver-list-status" role="status"></p>
-                        <ul class="patch-list" id="driver-list"></ul>
+                        <div id="driver-inventory-selection" class="driver-selection-header" hidden>
+                            <label class="driver-check-all"><input id="driver-select-all" type="checkbox" data-driver-control> 全选</label>
+                            <span id="driver-backup-count" role="status"></span>
+                        </div>
+                        <ul id="driver-list" class="driver-options" aria-label="本机第三方驱动"></ul>
                     </div>
                     <div class="card">
                         <div class="card-title">备份驱动</div>
@@ -953,8 +1043,8 @@
                                 <input id="driver-backup-path" class="patch-directory" data-driver-control value="C:\DriverBackup" required>
                                 <button class="btn btn-secondary" id="browse-driver-backup" data-driver-control type="button">浏览…</button>
                             </div>
-                            <p class="patch-status">请选择新目录或空目录。备份需要管理员权限。</p>
-                            <button class="btn btn-primary" data-driver-control type="submit">备份第三方驱动</button>
+                            <p class="patch-status">请在上方勾选驱动，并选择新目录或空目录。备份需要管理员权限。</p>
+                            <button id="driver-backup-selected" class="btn btn-primary" data-driver-control type="submit" disabled>备份所选驱动</button>
                         </form>
                         <p class="patch-status" id="driver-backup-status" role="status"></p>
                         <div class="log-container" id="driver-backup-log" role="log" aria-label="驱动备份日志"></div>
@@ -994,9 +1084,9 @@
                     <div class="card">
                         <div class="card-title">⚡ 电源模式</div>
                         <div class="btn-group">
-                            <button class="btn btn-secondary" data-power-action data-power-choice="plan" data-power-value="high_performance" aria-pressed="false" onclick="changePowerSetting('mode', '切换到高性能模式', {mode: 'high_performance'})">高性能模式</button>
-                            <button class="btn btn-secondary" data-power-action data-power-choice="plan" data-power-value="balanced" aria-pressed="false" onclick="changePowerSetting('mode', '切换到平衡模式', {mode: 'balanced'})">平衡模式</button>
-                            <button class="btn btn-secondary" data-power-action data-power-choice="plan" data-power-value="power_saver" aria-pressed="false" onclick="changePowerSetting('mode', '切换到节能模式', {mode: 'power_saver'})">节能模式</button>
+                            <button class="btn btn-secondary" data-power-action data-power-choice="plan" data-power-value="high_performance" aria-pressed="false" data-action="power-high">高性能模式</button>
+                            <button class="btn btn-secondary" data-power-action data-power-choice="plan" data-power-value="balanced" aria-pressed="false" data-action="power-balanced">平衡模式</button>
+                            <button class="btn btn-secondary" data-power-action data-power-choice="plan" data-power-value="power_saver" aria-pressed="false" data-action="power-saver">节能模式</button>
                         </div>
                         <p style="margin-top: 16px; color: var(--text-secondary);">当前模式 <strong data-power-status="plan">读取中…</strong></p>
                     </div>
@@ -1004,9 +1094,9 @@
                     <div class="card">
                         <div class="card-title">🔌 USB 电源管理</div>
                         <div class="btn-group">
-                            <button class="btn btn-secondary" data-power-action data-power-choice="usb" data-power-value="disabled" aria-pressed="false" onclick="changePowerSetting('usb-selective-suspend', '禁用 USB 节能', {action: 'disable'})">禁用 USB 节能</button>
-                            <button class="btn btn-secondary" data-power-action data-power-choice="usb" data-power-value="enabled" aria-pressed="false" onclick="changePowerSetting('usb-selective-suspend', '启用 USB 节能', {action: 'enable'})">启用 USB 节能</button>
-                            <button class="btn btn-secondary" id="refresh-power-status" onclick="refreshPowerStatus()">刷新电源状态</button>
+                            <button class="btn btn-secondary" data-power-action data-power-choice="usb" data-power-value="disabled" aria-pressed="false" data-action="usb-disable">禁用 USB 节能</button>
+                            <button class="btn btn-secondary" data-power-action data-power-choice="usb" data-power-value="enabled" aria-pressed="false" data-action="usb-enable">启用 USB 节能</button>
+                            <button class="btn btn-secondary" id="refresh-power-status" data-action="power-refresh">刷新电源状态</button>
                         </div>
                         <p style="margin-top: 16px;">USB 选择性挂起 <strong data-power-status="usb">读取中…</strong></p>
                         <p data-power-status="usb-devices">读取中…</p>
@@ -1017,16 +1107,16 @@
                         <div class="card-title">🔁 本地 USB 重定向策略</div>
                         <p style="margin-bottom: 16px;">当前策略 <strong data-power-status="usb-redirection">读取中…</strong></p>
                         <div class="btn-group">
-                            <button class="btn btn-secondary" data-power-action data-power-choice="usb-redirection" data-power-value="disabled" aria-pressed="false" onclick="changePowerSetting('usb-redirection', '禁用 USB 重定向', {action: 'disable'})">禁用 USB 重定向</button>
-                            <button class="btn btn-secondary" data-power-action data-power-choice="usb-redirection" data-power-value="not_configured" aria-pressed="false" onclick="changePowerSetting('usb-redirection', '恢复 USB 重定向策略', {action: 'enable'})">恢复为未配置</button>
+                            <button class="btn btn-secondary" data-power-action data-power-choice="usb-redirection" data-power-value="disabled" aria-pressed="false" data-action="redirect-disable">禁用 USB 重定向</button>
+                            <button class="btn btn-secondary" data-power-action data-power-choice="usb-redirection" data-power-value="not_configured" aria-pressed="false" data-action="redirect-enable">恢复为未配置</button>
                         </div>
                     </div>
 
                     <div class="card">
                         <div class="card-title">💤 睡眠与休眠</div>
                         <div class="btn-group">
-                            <button class="btn btn-secondary" data-power-action data-power-choice="sleep" data-power-value="disabled" aria-pressed="false" onclick="changePowerSetting('sleep', '禁用自动睡眠和休眠', {action: 'disable'})">禁用睡眠/休眠</button>
-                            <button class="btn btn-secondary" data-power-action data-power-choice="sleep" data-power-value="enabled" aria-pressed="false" onclick="changePowerSetting('sleep', '启用自动睡眠和休眠', {action: 'enable'})">启用睡眠/休眠</button>
+                            <button class="btn btn-secondary" data-power-action data-power-choice="sleep" data-power-value="disabled" aria-pressed="false" data-action="sleep-disable">禁用睡眠/休眠</button>
+                            <button class="btn btn-secondary" data-power-action data-power-choice="sleep" data-power-value="enabled" aria-pressed="false" data-action="sleep-enable">启用睡眠/休眠</button>
                         </div>
                         <p style="margin-top: 16px;">自动睡眠 <strong data-power-status="sleep">读取中…</strong></p>
                         <p>自动休眠 <strong data-power-status="hibernate">读取中…</strong></p>
@@ -1037,12 +1127,12 @@
                         <p style="color: var(--text-secondary); margin-bottom: 16px;">
                             切换到平衡模式，启用 USB 节能，恢复本地 USB 重定向策略，并将自动睡眠和休眠设为 30 分钟。
                         </p>
-                        <button class="btn btn-secondary" data-power-action onclick="rollback()">回滚设置</button>
+                        <button class="btn btn-secondary" data-power-action data-action="power-rollback">回滚设置</button>
                     </div>
                     <div class="card">
                         <div class="card-title">电源操作日志</div>
                         <p id="power-operation-status" role="status"></p>
-                        <div class="log-container" id="power-operation-log" aria-label="电源操作日志"></div>
+                        <div class="log-container" id="power-operation-log" role="log" aria-label="电源操作日志"></div>
                     </div>
                 </div>
 
@@ -1050,12 +1140,12 @@
                     <div class="card">
                         <div class="card-title">Windows Update</div>
                         <div class="btn-group">
-                            <button class="btn btn-secondary" data-patch-control onclick="loadPatches('available')">查询可用补丁</button>
-                            <button class="btn btn-secondary" data-patch-control onclick="loadPatches('installed')">查看已安装补丁</button>
+                            <button class="btn btn-secondary" data-patch-control data-action="patch-available">查询可用补丁</button>
+                            <button class="btn btn-secondary" data-patch-control data-action="patch-installed">查看已安装补丁</button>
                         </div>
                         <p id="patch-list-status" class="patch-status" role="status"></p>
                         <ul id="patch-list" class="patch-list"></ul>
-                        <button class="btn btn-primary" id="install-selected-patches" data-patch-control disabled onclick="installSelectedPatches()">安装所选补丁</button>
+                        <button class="btn btn-primary" id="install-selected-patches" data-patch-control disabled data-action="patch-install-selected">安装所选补丁</button>
                     </div>
                     <div class="card">
                         <div class="card-title">离线补丁</div>
@@ -1105,15 +1195,15 @@
                             </div>
                         </div>
                         <div class="btn-group">
-                            <button class="btn btn-primary" onclick="saveConfig()">保存配置</button>
-                            <button class="btn btn-secondary" onclick="resetConfig()">恢复默认</button>
+                            <button class="btn btn-primary" data-action="config-save">保存配置</button>
+                            <button class="btn btn-secondary" data-action="config-reset">恢复默认</button>
                         </div>
                     </div>
 
                     <div class="card">
                         <div class="card-title">📋 执行计划编辑</div>
                         <p style="color: var(--text-secondary); margin-bottom: 20px;">
-                            自定义"一键优化"的执行流程，按功能分类勾选需要的操作
+                            按功能分类勾选任务，保存后更新仪表盘上的默认执行计划。
                         </p>
 
                         <!-- Tab 导航 -->
@@ -1131,22 +1221,21 @@
                             <div class="tab-pane active" id="tab-driver">
                                 <div class="task-list">
                                     <div class="task-item">
-                                        <input type="checkbox" class="task-checkbox" checked>
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="driver_update" checked>
                                         <div class="task-info">
                                             <h4>驱动更新</h4>
                                             <p>从 ADLINK 官网下载并安装最新驱动</p>
                                         </div>
-                                        <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 12px;">参数</button>
                                     </div>
                                     <div class="task-item">
-                                        <input type="checkbox" class="task-checkbox">
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="driver_backup">
                                         <div class="task-info">
                                             <h4>驱动备份</h4>
-                                            <p>备份当前系统已安装的驱动</p>
+                                            <p>备份当前系统的全部第三方驱动</p>
                                         </div>
                                     </div>
                                     <div class="task-item">
-                                        <input type="checkbox" class="task-checkbox">
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="driver_inventory">
                                         <div class="task-info">
                                             <h4>查询驱动信息</h4>
                                             <p>显示当前已安装驱动列表</p>
@@ -1159,22 +1248,21 @@
                             <div class="tab-pane" id="tab-patch">
                                 <div class="task-list">
                                     <div class="task-item">
-                                        <input type="checkbox" class="task-checkbox" checked>
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="patch_install" checked>
                                         <div class="task-info">
                                             <h4>系统补丁安装</h4>
-                                            <p>检测、下载并安装 Windows 系统更新</p>
+                                            <p>检测、下载并安装 Windows 系统更新，安装时会接受更新的许可条款。</p>
                                         </div>
-                                        <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 12px;">参数</button>
                                     </div>
                                     <div class="task-item">
-                                        <input type="checkbox" class="task-checkbox">
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="patch_backup">
                                         <div class="task-info">
                                             <h4>补丁备份</h4>
                                             <p>备份下载的补丁安装包到本地</p>
                                         </div>
                                     </div>
                                     <div class="task-item">
-                                        <input type="checkbox" class="task-checkbox">
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="patch_installed">
                                         <div class="task-info">
                                             <h4>查询已安装补丁</h4>
                                             <p>显示系统已安装的更新列表</p>
@@ -1187,35 +1275,35 @@
                             <div class="tab-pane" id="tab-power">
                                 <div class="task-list">
                                     <div class="task-item">
-                                        <input type="checkbox" class="task-checkbox" checked>
-                                        <div class="task-info">
-                                            <h4>禁用 USB 节能</h4>
-                                            <p>关闭 USB 选择性挂起和设备节能功能</p>
-                                        </div>
-                                    </div>
-                                    <div class="task-item">
-                                        <input type="checkbox" class="task-checkbox" checked>
-                                        <div class="task-info">
-                                            <h4>禁用 USB 重定向</h4>
-                                            <p>关闭 RemoteFX USB 设备重定向</p>
-                                        </div>
-                                    </div>
-                                    <div class="task-item">
-                                        <input type="checkbox" class="task-checkbox" checked>
-                                        <div class="task-info">
-                                            <h4>禁用睡眠/休眠</h4>
-                                            <p>关闭系统睡眠和休眠功能</p>
-                                        </div>
-                                    </div>
-                                    <div class="task-item">
-                                        <input type="checkbox" class="task-checkbox" checked>
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="set_high_performance" checked>
                                         <div class="task-info">
                                             <h4>设置高性能模式</h4>
                                             <p>将电源计划切换为高性能</p>
                                         </div>
                                     </div>
                                     <div class="task-item">
-                                        <input type="checkbox" class="task-checkbox">
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="disable_usb_power_save" checked>
+                                        <div class="task-info">
+                                            <h4>禁用 USB 节能</h4>
+                                            <p>关闭 USB 选择性挂起和设备节能功能</p>
+                                        </div>
+                                    </div>
+                                    <div class="task-item">
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="disable_usb_redirect" checked>
+                                        <div class="task-info">
+                                            <h4>禁用 USB 重定向</h4>
+                                            <p>关闭 RemoteFX USB 设备重定向</p>
+                                        </div>
+                                    </div>
+                                    <div class="task-item">
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="disable_sleep" checked>
+                                        <div class="task-info">
+                                            <h4>禁用睡眠/休眠</h4>
+                                            <p>关闭系统睡眠和休眠功能</p>
+                                        </div>
+                                    </div>
+                                    <div class="task-item">
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="power_status">
                                         <div class="task-info">
                                             <h4>查询当前电源模式</h4>
                                             <p>显示当前激活的电源计划</p>
@@ -1228,35 +1316,35 @@
                             <div class="tab-pane" id="tab-system">
                                 <div class="task-list">
                                     <div class="task-item">
-                                        <input type="checkbox" class="task-checkbox">
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="disable_firewall">
                                         <div class="task-info">
                                             <h4>关闭防火墙</h4>
                                             <p>关闭 Windows 防火墙（生产环境慎用）</p>
                                         </div>
                                     </div>
                                     <div class="task-item">
-                                        <input type="checkbox" class="task-checkbox">
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="disable_automatic_updates">
                                         <div class="task-info">
                                             <h4>关闭自动更新</h4>
                                             <p>禁用 Windows 自动更新服务</p>
                                         </div>
                                     </div>
                                     <div class="task-item">
-                                        <input type="checkbox" class="task-checkbox">
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="disable_defender">
                                         <div class="task-info">
                                             <h4>关闭 Windows Defender</h4>
                                             <p>禁用 Windows Defender 实时保护（生产环境慎用）</p>
                                         </div>
                                     </div>
                                     <div class="task-item">
-                                        <input type="checkbox" class="task-checkbox">
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="disable_network_power_save">
                                         <div class="task-info">
                                             <h4>禁用网卡节能</h4>
                                             <p>关闭网卡节能功能，确保网络稳定</p>
                                         </div>
                                     </div>
                                     <div class="task-item">
-                                        <input type="checkbox" class="task-checkbox">
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="network_power_status">
                                         <div class="task-info">
                                             <h4>查询网卡节能状态</h4>
                                             <p>显示当前网卡节能配置</p>
@@ -1269,35 +1357,35 @@
                             <div class="tab-pane" id="tab-diagnostic">
                                 <div class="task-list">
                                     <div class="task-item">
-                                        <input type="checkbox" class="task-checkbox">
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="set_small_dump">
                                         <div class="task-info">
                                             <h4>设置小内存转储</h4>
                                             <p>配置蓝屏转储类型为小内存模式</p>
                                         </div>
                                     </div>
                                     <div class="task-item">
-                                        <input type="checkbox" class="task-checkbox">
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="collect_bsod">
                                         <div class="task-info">
                                             <h4>收集蓝屏日志</h4>
                                             <p>收集系统蓝屏转储文件到指定目录</p>
                                         </div>
                                     </div>
                                     <div class="task-item">
-                                        <input type="checkbox" class="task-checkbox">
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="system_information">
                                         <div class="task-info">
                                             <h4>查询系统信息</h4>
                                             <p>显示 CPU、内存、主板、BIOS 等信息</p>
                                         </div>
                                     </div>
                                     <div class="task-item">
-                                        <input type="checkbox" class="task-checkbox">
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="hardware_information">
                                         <div class="task-info">
                                             <h4>查询硬件信息</h4>
                                             <p>显示硬盘、网卡、显卡等硬件详情</p>
                                         </div>
                                     </div>
                                     <div class="task-item">
-                                        <input type="checkbox" class="task-checkbox">
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="dump_type">
                                         <div class="task-info">
                                             <h4>查询转储类型</h4>
                                             <p>显示当前蓝屏转储配置</p>
@@ -1308,748 +1396,16 @@
                         </div>
 
                         <div class="btn-group">
-                            <button class="btn btn-primary" onclick="savePlan()">保存计划</button>
-                            <button class="btn btn-secondary" onclick="exportPlan()">导出配置</button>
-                            <button class="btn btn-secondary" onclick="importPlan()">导入配置</button>
+                            <button class="btn btn-primary" data-action="plan-save">保存计划</button>
+                            <button class="btn btn-secondary" data-action="plan-export">导出配置</button>
+                            <button class="btn btn-secondary" data-action="plan-import">导入配置</button>
                         </div>
+                        <p id="plan-save-status" class="patch-status" role="status"></p>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <script>
-        // 页面导航
-        document.querySelectorAll('.nav-item').forEach(item => {
-            item.addEventListener('click', function() {
-                // 更新导航状态
-                document.querySelectorAll('.nav-item').forEach(nav => nav.classList.remove('active'));
-                this.classList.add('active');
-
-                // 切换页面
-                const pageId = this.dataset.page;
-                document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
-                document.getElementById(pageId).classList.add('active');
-
-                // 更新标题
-                const titles = {
-                    'dashboard': '仪表盘',
-                    'functions': '功能分区',
-                    'driver': '驱动管理',
-                    'power': '电源管理',
-                    'patches': '系统补丁',
-                    'diagnostic': '故障诊断',
-                    'config': '高级配置'
-                };
-                document.getElementById('page-title').textContent = titles[pageId];
-                if (pageId === 'driver' && !driverCatalog) queryDriverCatalog();
-                if (pageId === 'dashboard') refreshDashboard();
-                if (pageId === 'diagnostic') window.dispatchEvent(new Event('diagnostic-open'));
-            });
-        });
-
-        // 添加日志
-        function addLog(message, type = 'info') {
-            const logContainer = document.getElementById('log-container');
-            const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
-            const entry = document.createElement('div');
-            entry.className = `log-entry ${type}`;
-            entry.textContent = `[${time}] ${message}`;
-            logContainer.appendChild(entry);
-            logContainer.scrollTop = logContainer.scrollHeight;
-        }
-
-        // 一键优化
-        function startOptimization() {
-            const progressSection = document.getElementById('progress-section');
-            const progressBar = document.getElementById('progress-bar');
-            const progressText = document.getElementById('progress-text');
-            const progressPercent = document.getElementById('progress-percent');
-
-            progressSection.style.display = 'block';
-            addLog('开始执行一键优化流程', 'info');
-
-            const steps = [
-                { text: '正在检测产品型号...', percent: 10 },
-                { text: '正在下载驱动包...', percent: 30 },
-                { text: '正在安装驱动...', percent: 50 },
-                { text: '正在安装系统补丁...', percent: 65 },
-                { text: '正在配置电源管理...', percent: 80 },
-                { text: '正在禁用 USB 节能...', percent: 90 },
-                { text: '优化完成！', percent: 100 }
-            ];
-
-            let currentStep = 0;
-
-            function nextStep() {
-                if (currentStep < steps.length) {
-                    const step = steps[currentStep];
-                    progressText.textContent = step.text;
-                    progressPercent.textContent = step.percent + '%';
-                    progressBar.style.width = step.percent + '%';
-                    addLog(step.text, currentStep === steps.length - 1 ? 'success' : 'info');
-                    currentStep++;
-                    setTimeout(nextStep, 1500);
-                }
-            }
-
-            nextStep();
-        }
-
-        // 功能分区 - 执行所选操作
-        function executeSelected() {
-            const checkedTasks = document.querySelectorAll('#functions .task-checkbox:checked');
-            if (checkedTasks.length === 0) {
-                alert('请至少选择一个操作');
-                return;
-            }
-
-            const functionsLog = document.getElementById('functions-log');
-            functionsLog.innerHTML = '';
-
-            checkedTasks.forEach((task, index) => {
-                const taskName = task.parentElement.querySelector('h4').textContent;
-                setTimeout(() => {
-                    const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
-                    const entry = document.createElement('div');
-                    entry.className = 'log-entry info';
-                    entry.textContent = `[${time}] 正在执行: ${taskName}`;
-                    functionsLog.appendChild(entry);
-                    functionsLog.scrollTop = functionsLog.scrollHeight;
-
-                    if (index === checkedTasks.length - 1) {
-                        setTimeout(() => {
-                            const successEntry = document.createElement('div');
-                            successEntry.className = 'log-entry success';
-                            successEntry.textContent = `[${new Date().toLocaleTimeString('zh-CN', { hour12: false })}] 所有操作执行完成`;
-                            functionsLog.appendChild(successEntry);
-                            functionsLog.scrollTop = functionsLog.scrollHeight;
-                        }, 1000);
-                    }
-                }, index * 1000);
-            });
-        }
-
-        function selectAll() {
-            document.querySelectorAll('#functions .task-checkbox').forEach(cb => cb.checked = true);
-        }
-
-        function clearAll() {
-            document.querySelectorAll('#functions .task-checkbox').forEach(cb => cb.checked = false);
-        }
-
-        const driverControls = document.querySelectorAll('[data-driver-control]');
-        const driverDownloadForm = document.getElementById('driver-download-form');
-        const driverDownloadStatus = document.getElementById('driver-download-status');
-        const driverDownloadLog = document.getElementById('driver-download-log');
-        const driverDownloadProgress = document.getElementById('driver-download-progress');
-        const driverDownloadPath = document.getElementById('driver-download-path');
-        let driverCatalog;
-        const driverBackupPath = document.getElementById('driver-backup-path');
-        const driverBackupStatus = document.getElementById('driver-backup-status');
-
-        async function runDriverAction(status, message, action) {
-            driverControls.forEach(control => { control.disabled = true; });
-            status.textContent = message;
-            try {
-                status.textContent = await action();
-            } catch (error) {
-                status.textContent = error.message || String(error);
-            } finally {
-                driverControls.forEach(control => { control.disabled = false; });
-            }
-        }
-
-        const driverCatalogForm = document.getElementById('driver-catalog-form');
-        driverCatalogForm.addEventListener('change', () => {
-            driverDownloadForm.hidden = true;
-            document.getElementById('driver-catalog-link').hidden = true;
-        });
-        driverCatalogForm.addEventListener('submit', event => {
-            event.preventDefault();
-            queryDriverCatalog();
-        });
-
-        function queryDriverCatalog() {
-            const model = document.getElementById('driver-catalog-model');
-            if (model.disabled) return;
-            const windows = document.getElementById('driver-catalog-windows');
-            const status = document.getElementById('driver-catalog-status');
-            const list = document.getElementById('driver-catalog-list');
-            const link = document.getElementById('driver-catalog-link');
-            link.hidden = true;
-            driverDownloadForm.hidden = true;
-            list.replaceChildren();
-            const message = model.value ? '正在查询 ADLINK 官网目录…' : '正在识别本机型号…';
-            runDriverAction(status, message, async () => {
-                const query = new URLSearchParams();
-                if (model.value) query.set('model', model.value);
-                if (windows.value) query.set('windows', windows.value);
-                const response = await fetch('/api/v1/drivers/catalog?' + query, { cache: 'no-store' });
-                const result = await response.json();
-                if (!response.ok || !result.success) throw new Error(result.message || '官网目录查询失败');
-                const data = result.data;
-                model.length = 1;
-                if (!data.model) model.options[0].textContent = '请选择型号';
-                for (const supportedModel of data.models) {
-                    const option = document.createElement('option');
-                    option.value = supportedModel;
-                    option.textContent = supportedModel;
-                    model.appendChild(option);
-                }
-                model.value = data.model || '';
-                windows.value = data.windows || '';
-                driverCatalog = data;
-                for (const pkg of data.packages) {
-                    const item = document.createElement('option');
-                    item.value = pkg.id;
-                    item.textContent = [pkg.name, pkg.version, pkg.category, pkg.windows,
-                        (pkg.size_bytes / 1048576).toFixed(1) + ' MiB'].filter(Boolean).join(' · ');
-                    list.appendChild(item);
-                }
-                driverDownloadForm.hidden = !data.packages.length;
-                if (data.catalog_url) {
-                    link.href = data.catalog_url;
-                    link.hidden = false;
-                }
-                return result.message;
-            });
-        }
-
-        const dashboardQueries = new Map();
-
-        async function queryStatus(path) {
-            const response = await fetch('/api/v1/' + path, { cache: 'no-store' });
-            const result = await response.json();
-            if (!response.ok || !result.success) throw new Error(result.message || '查询失败');
-            return result;
-        }
-
-        function queryDashboardCard(card, path, loading, summarize) {
-            const pending = dashboardQueries.get(card);
-            if (pending) return pending;
-
-            const status = document.getElementById('dashboard-' + card + '-status');
-            const icon = document.getElementById('dashboard-' + card + '-icon');
-            function render(text, tone, symbol) {
-                status.textContent = text;
-                icon.className = 'status-icon ' + tone;
-                icon.textContent = symbol;
-            }
-
-            status.removeAttribute('title');
-            render(loading, 'info', 'ℹ');
-            const query = queryStatus(path).then(result => {
-                const { text, tone, symbol } = summarize(result.data);
-                render(text, tone, symbol);
-                return result;
-            }).catch(error => {
-                render('查询失败', 'warning', '⚠');
-                status.title = error.message;
-                throw error;
-            }).finally(() => dashboardQueries.delete(card));
-            dashboardQueries.set(card, query);
-            return query;
-        }
-
-        function queryDriverInventory() {
-            return queryDashboardCard('drivers', 'drivers/list', '正在读取…', data => ({
-                text: data.drivers.length + ' 条设备记录', tone: 'info', symbol: 'ℹ'
-            }));
-        }
-
-        function queryAvailablePatches() {
-            return queryDashboardCard('patches', 'patches/available', '正在查询…', data => {
-                const count = data.patches.length;
-                return count > 0
-                    ? { text: count + ' 项可用更新', tone: 'warning', symbol: '⚠' }
-                    : { text: '暂无可用更新', tone: 'success', symbol: '✓' };
-            });
-        }
-
-        function refreshDashboard() {
-            return Promise.allSettled([queryDriverInventory(), queryAvailablePatches()]);
-        }
-
-        document.getElementById('query-drivers').addEventListener('click', () => {
-            const status = document.getElementById('driver-list-status');
-            const list = document.getElementById('driver-list');
-            list.replaceChildren();
-            runDriverAction(status, '正在查询本机驱动…', async () => {
-                const result = await queryDriverInventory();
-                for (const driver of result.data.drivers) {
-                    const item = document.createElement('li');
-                    item.textContent = [driver.name, driver.provider, driver.version, driver.inf_name]
-                        .filter(Boolean).join(' · ');
-                    list.appendChild(item);
-                }
-                return result.message;
-            });
-        });
-
-        function bindDriverDirectory(buttonId, input, status, onSelected) {
-            document.getElementById(buttonId).addEventListener('click', () => {
-                runDriverAction(status, '正在选择目录…', async () => {
-                    const directory = await choosePatchDirectory(input.value.trim());
-                    if (directory !== null) {
-                        input.value = directory;
-                        onSelected?.();
-                    }
-                    return '';
-                });
-            });
-        }
-
-        function runDriverRequest(status, logs, message, endpoint, payload, onLog) {
-            logs.replaceChildren();
-            logs.hidden = false;
-            return runDriverAction(status, message, async () => {
-                const request = fetch('/api/v1/drivers/' + endpoint, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson' },
-                    body: JSON.stringify(payload)
-                });
-                if (payload.credentials) payload.credentials.password = '';
-                const response = await request;
-                const result = await readPowerOperation(response, (line, level) => {
-                    const entry = document.createElement('div');
-                    entry.className = 'log-entry ' + level;
-                    entry.textContent = line;
-                    logs.appendChild(entry);
-                    logs.scrollTop = logs.scrollHeight;
-                    onLog?.(line);
-                });
-                const reboot = result.data?.reboot_required ? ' 请在合适的时间手动重启。' : '';
-                if (!response.ok || !result.success) throw new Error((result.message || '驱动操作失败') + reboot);
-                return result.message + reboot;
-            });
-        }
-
-        const driverPackagesPath = document.getElementById('driver-packages-path');
-        let downloadDirectory = driverDownloadPath.value.trim();
-        function syncDriverDownloadDirectory() {
-            const previous = downloadDirectory;
-            downloadDirectory = driverDownloadPath.value.trim();
-            if (!driverPackagesPath.value.trim() || driverPackagesPath.value.trim() === previous) {
-                driverPackagesPath.value = downloadDirectory;
-            }
-        }
-
-        driverDownloadPath.addEventListener('change', syncDriverDownloadDirectory);
-        bindDriverDirectory('browse-driver-download', driverDownloadPath, driverDownloadStatus, syncDriverDownloadDirectory);
-        driverDownloadForm.addEventListener('submit', event => {
-            event.preventDefault();
-            const selected = Number(document.getElementById('driver-catalog-list').value);
-            const pkg = driverCatalog?.packages.find(item => item.id === selected);
-            if (!pkg) return;
-            const email = document.getElementById('driver-download-email');
-            const password = document.getElementById('driver-download-password');
-            const credentials = { email: email.value.trim(), password: password.value };
-            password.value = '';
-            driverDownloadLog.hidden = false;
-            driverDownloadProgress.hidden = false;
-            driverDownloadProgress.removeAttribute('value');
-            runDriverRequest(driverDownloadStatus, driverDownloadLog, '正在连接 ADLINK 官网…', 'download', {
-                model: driverCatalog.model, category: pkg.windows, package_id: pkg.id,
-                directory: driverDownloadPath.value.trim() || null, credentials
-            }, line => {
-                const progress = /^下载进度 (\d+)%/.exec(line);
-                if (progress) driverDownloadProgress.value = Number(progress[1]);
-            }).finally(() => {
-                driverDownloadProgress.hidden = driverDownloadProgress.value !== 100;
-            });
-        });
-
-        bindDriverDirectory('browse-driver-backup', driverBackupPath, driverBackupStatus);
-        document.getElementById('driver-backup-form').addEventListener('submit', event => {
-            event.preventDefault();
-            const directory = driverBackupPath.value.trim();
-            if (!directory) return;
-            runDriverRequest(driverBackupStatus, document.getElementById('driver-backup-log'),
-                '正在备份驱动…', 'backup', { backup_path: directory });
-        });
-
-        const driverInstallPath = document.getElementById('driver-install-path');
-        const driverInstallStatus = document.getElementById('driver-install-status');
-        bindDriverDirectory('browse-driver-install', driverInstallPath, driverInstallStatus);
-        document.getElementById('driver-install-form').addEventListener('submit', event => {
-            event.preventDefault();
-            const directory = driverInstallPath.value.trim();
-            if (directory && confirm('将从该目录安装 INF 驱动。确认继续？')) {
-                runDriverRequest(driverInstallStatus, document.getElementById('driver-install-log'),
-                    '正在导入驱动…', 'update', { mode: 'offline', directory });
-            }
-        });
-
-        const driverPackagesStatus = document.getElementById('driver-packages-status');
-        bindDriverDirectory('browse-driver-packages', driverPackagesPath, driverPackagesStatus);
-        document.getElementById('driver-packages-form').addEventListener('submit', event => {
-            event.preventDefault();
-            const directory = driverPackagesPath.value.trim();
-            if (confirm('将批量安装 ' + (directory || '默认下载目录') + ' 中的驱动包。确认继续？')) {
-                runDriverRequest(driverPackagesStatus, document.getElementById('driver-packages-log'),
-                    '正在安装离线驱动包…', 'install-packages', { directory: directory || null });
-            }
-        });
-
-        // 电源管理功能
-        function addPowerLog(message, type = 'info') {
-            const container = document.getElementById('power-operation-log');
-            const entry = document.createElement('div');
-            entry.className = 'log-entry ' + type;
-            entry.textContent = message;
-            container.appendChild(entry);
-            container.scrollTop = container.scrollHeight;
-        }
-
-        async function readPowerOperation(response, onLog = addPowerLog) {
-            if (!response.headers.get('content-type')?.includes('application/x-ndjson')) {
-                return response.json();
-            }
-            const reader = response.body.getReader();
-            const decoder = new TextDecoder();
-            let buffer = '';
-            let result;
-
-            function handleEvent(line) {
-                if (!line.trim()) return;
-                const event = JSON.parse(line);
-                if (event.type === 'log') {
-                    const type = event.message.includes('[ERROR]') ? 'error'
-                        : event.message.includes('[WARN]') ? 'warning'
-                        : event.message.includes('[OK]') ? 'success' : 'info';
-                    onLog(event.message, type);
-                }
-                if (event.type === 'result') result = event.result;
-            }
-
-            try {
-                while (true) {
-                    const { done, value } = await reader.read();
-                    buffer += decoder.decode(value, { stream: !done });
-                    const lines = buffer.split('\n');
-                    buffer = lines.pop();
-                    lines.forEach(handleEvent);
-                    if (done) break;
-                }
-                handleEvent(buffer);
-            } finally {
-                reader.releaseLock();
-            }
-            if (!result) throw new Error('连接中断，未收到操作结果。请刷新状态确认当前设置。');
-            return result;
-        }
-
-        let powerOperationRunning = false;
-        async function changePowerSetting(endpoint, label, body) {
-            if (powerOperationRunning) return;
-            powerOperationRunning = true;
-            const buttons = document.querySelectorAll('[data-power-action]');
-            buttons.forEach(button => { button.disabled = true; });
-            const status = document.getElementById('power-operation-status');
-            status.textContent = '正在' + label + '…';
-            addPowerLog(status.textContent);
-
-            try {
-                const headers = { Accept: 'application/x-ndjson' };
-                const options = { method: body ? 'PUT' : 'POST', headers };
-                if (body) {
-                    headers['Content-Type'] = 'application/json';
-                    options.body = JSON.stringify(body);
-                }
-                const response = await fetch('/api/v1/power/' + endpoint, options);
-                const result = await readPowerOperation(response);
-                status.textContent = result.message || (result.success ? '操作完成' : '操作失败');
-                addPowerLog(status.textContent, response.ok && result.success ? 'success' : 'error');
-            } catch (error) {
-                status.textContent = error.message || '电源操作失败';
-                addPowerLog(status.textContent, 'error');
-            } finally {
-                await powerStatusRequest;
-                await refreshPowerStatus();
-                powerOperationRunning = false;
-                buttons.forEach(button => { button.disabled = false; });
-            }
-        }
-
-        function updatePowerStatusFields(field, value) {
-            document.querySelectorAll('[data-power-status="' + field + '"]').forEach(element => {
-                element.textContent = value;
-            });
-        }
-
-        function renderPowerChoices(states) {
-            document.querySelectorAll('#power [data-power-choice]').forEach(button => {
-                const selected = states[button.dataset.powerChoice] === button.dataset.powerValue;
-                button.setAttribute('aria-pressed', String(selected));
-            });
-        }
-
-        function renderPowerStatus(data) {
-            const modes = {
-                high_performance: '高性能',
-                balanced: '平衡',
-                power_saver: '节能'
-            };
-            const rawName = data.power_plan_raw?.match(/\(([^)]+)\)\s*$/)?.[1];
-            const usb = { enabled: '已启用', disabled: '已禁用' };
-            const timeoutState = (seconds, disabled) => {
-                if (disabled === true || seconds === 0) return 'disabled';
-                if (Number.isInteger(seconds) && seconds > 0) return 'enabled';
-                return 'unknown';
-            };
-            const standby = timeoutState(data.sleep?.standby, data.sleep?.standby_disabled);
-            const hibernate = timeoutState(data.sleep?.hibernate, data.sleep?.hibernate_disabled);
-            const displayTimeout = (seconds, state) => state === 'enabled' ? seconds + ' 秒后' : usb[state] || '未知';
-
-            updatePowerStatusFields('plan', modes[data.power_plan] || rawName || '未知');
-            updatePowerStatusFields('usb', usb[data.usb_selective_suspend] || '未知');
-            const policies = { disabled: '已禁用', configured: '已配置', not_configured: '未配置' };
-            updatePowerStatusFields('usb-redirection', policies[data.usb_redirection_policy] || '未知');
-            updatePowerStatusFields('sleep', displayTimeout(data.sleep?.standby, standby));
-            updatePowerStatusFields('hibernate', displayTimeout(data.sleep?.hibernate, hibernate));
-            renderPowerChoices({
-                plan: data.power_plan,
-                usb: data.usb_selective_suspend,
-                'usb-redirection': data.usb_redirection_policy,
-                sleep: standby === hibernate ? standby : 'unknown'
-            });
-
-            const devicePower = data.usb_device_power_management;
-            let deviceStatus = '未知';
-            if (devicePower?.total_devices === 0) {
-                deviceStatus = '未检测到支持电源管理的 USB 设备';
-            } else if (Number.isInteger(devicePower?.disabled_count)) {
-                deviceStatus = devicePower.disabled_count + ' / ' + devicePower.total_devices + ' 个设备已禁用节能';
-            }
-            updatePowerStatusFields('usb-devices', deviceStatus);
-        }
-
-        let powerStatusRequest;
-        function refreshPowerStatus() {
-            if (!powerStatusRequest) {
-                powerStatusRequest = loadPowerStatus().finally(() => { powerStatusRequest = undefined; });
-            }
-            return powerStatusRequest;
-        }
-
-        async function loadPowerStatus() {
-            const button = document.getElementById('refresh-power-status');
-            if (button.disabled) return;
-            button.disabled = true;
-            updatePowerStatusFields('message', '正在读取本机电源状态…');
-            try {
-                const response = await fetch('/api/v1/system/status', { cache: 'no-store' });
-                const result = await response.json();
-                if (!response.ok || !result.success || !result.data) {
-                    throw new Error(result.message || 'HTTP ' + response.status);
-                }
-                renderPowerStatus(result.data);
-                updatePowerStatusFields('message', '已读取本机电源状态');
-            } catch (error) {
-                renderPowerChoices({});
-                for (const field of ['plan', 'usb', 'sleep', 'hibernate', 'usb-devices', 'usb-redirection']) {
-                    updatePowerStatusFields(field, '读取失败');
-                }
-                updatePowerStatusFields('message', '读取电源状态失败。' + error.message);
-            } finally {
-                button.disabled = false;
-            }
-        }
-
-        function rollback() {
-            if (confirm('确定要恢复预设电源和 USB 设置吗？')) {
-                changePowerSetting('rollback', '回滚电源设置');
-            }
-        }
-
-        const patchList = document.getElementById('patch-list');
-        const patchControls = document.querySelectorAll('[data-patch-control]');
-        const patchListStatus = document.getElementById('patch-list-status');
-        const patchInstallButton = document.getElementById('install-selected-patches');
-        let patchBusy = false;
-        let patchView;
-
-        function selectedUpdateIds() {
-            return Array.from(patchList.querySelectorAll('input:checked'), input => input.value);
-        }
-
-        function setPatchBusy(busy) {
-            patchBusy = busy;
-            patchControls.forEach(control => { control.disabled = busy; });
-            patchList.querySelectorAll('input').forEach(input => { input.disabled = busy; });
-            patchInstallButton.disabled = busy || selectedUpdateIds().length === 0;
-        }
-
-        const patchDirectory = document.getElementById('patch-directory');
-        const browsePatchDirectory = document.getElementById('browse-patch-directory');
-        const directoryStatus = document.getElementById('patch-directory-status');
-
-        async function choosePatchDirectory(currentDirectory) {
-            const params = { currentDirectory };
-            if (window.__TAURI__?.core) {
-                return window.__TAURI__.core.invoke('browse_patch_directory', params);
-            }
-            const response = await fetch('/api/v1/patches/browse-directory', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(params)
-            });
-            const result = await response.json();
-            if (!response.ok || !result.success) {
-                throw new Error(result.message || 'HTTP ' + response.status);
-            }
-            return result.data.directory;
-        }
-
-        browsePatchDirectory.addEventListener('click', async () => {
-            if (patchBusy) return;
-            directoryStatus.hidden = true;
-            setPatchBusy(true);
-            try {
-                const directory = await choosePatchDirectory(patchDirectory.value.trim());
-                if (directory !== null) patchDirectory.value = directory;
-            } catch (error) {
-                directoryStatus.hidden = false;
-                directoryStatus.textContent = '无法打开文件夹选择器。' + (error.message || error);
-            } finally {
-                setPatchBusy(false);
-                browsePatchDirectory.focus();
-            }
-        });
-
-        patchList.addEventListener('change', () => setPatchBusy(patchBusy));
-        document.getElementById('offline-patch-form').addEventListener('submit', event => {
-            event.preventDefault();
-            const directory = patchDirectory.value.trim();
-            if (directory && confirm('将安装该目录中的离线补丁。确认继续？')) {
-                installPatches({ mode: 'offline', directory, patches: ['all'] });
-            }
-        });
-
-        async function loadPatches(view) {
-            if (patchBusy) return;
-            patchView = view;
-            patchList.replaceChildren();
-            setPatchBusy(true);
-            patchListStatus.textContent = view === 'available' ? '正在查询可用补丁，可能需要几分钟…' : '正在读取已安装补丁…';
-            try {
-                const result = view === 'available' ? await queryAvailablePatches() : await queryStatus('patches/installed');
-                patchListStatus.textContent = result.message;
-                for (const patch of result.data.patches) {
-                    const item = document.createElement('li');
-                    const label = document.createElement('label');
-                    if (view === 'available' && patch.update_id) {
-                        const input = document.createElement('input');
-                        input.type = 'checkbox';
-                        input.value = patch.update_id;
-                        label.append(input, ' ');
-                    }
-                    const text = [patch.kb_id, patch.title, patch.install_date].filter(Boolean);
-                    if (view === 'available' && patch.size_mb) text.push(patch.size_mb + ' MB');
-                    label.append(text.join(' · '));
-                    item.append(label);
-                    patchList.append(item);
-                }
-            } catch (error) {
-                patchListStatus.textContent = '查询失败。' + error.message;
-            } finally {
-                setPatchBusy(false);
-            }
-        }
-
-        function installSelectedPatches() {
-            const updateIds = selectedUpdateIds();
-            if (updateIds.length && confirm('将下载并安装所选补丁，并接受其许可条款。确认继续？')) {
-                installPatches({ mode: 'online', update_ids: updateIds });
-            }
-        }
-
-        async function installPatches(request) {
-            if (patchBusy) return;
-            setPatchBusy(true);
-            const status = document.getElementById('patch-operation-status');
-            const log = document.getElementById('patch-operation-log');
-            log.replaceChildren();
-            status.textContent = '正在处理补丁…';
-            const appendLog = message => {
-                const entry = document.createElement('div');
-                entry.className = 'log-entry';
-                entry.textContent = message;
-                log.append(entry);
-                log.scrollTop = log.scrollHeight;
-            };
-            try {
-                const response = await fetch('/api/v1/patches/install', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson' },
-                    body: JSON.stringify(request)
-                });
-                const result = await readPowerOperation(response, appendLog);
-                status.textContent = result.message;
-                if (result.data?.reboot_required) status.textContent += ' 请在方便时手动重启。';
-                for (const patch of result.data?.patches || []) {
-                    const words = {
-                        installed: '已安装', already_installed: '原已安装', not_applicable: '不适用',
-                        pending_reboot: '等待重启', download_failed: '下载失败', failed: '安装失败',
-                        unavailable: '更新已不可用', requires_interaction: '需要手动安装'
-                    };
-                    appendLog([patch.title, words[patch.status] || patch.status, patch.code, patch.message].filter(Boolean).join(' · '));
-                }
-            } catch (error) {
-                status.textContent = '补丁操作未完成。' + error.message;
-            } finally {
-                setPatchBusy(false);
-                if (patchView) await loadPatches(patchView);
-            }
-        }
-
-        // 配置管理功能
-        function saveConfig() {
-            addLog('正在保存配置...', 'info');
-            setTimeout(() => addLog('配置保存成功', 'success'), 1000);
-        }
-
-        function resetConfig() {
-            if (confirm('确定要恢复默认配置吗？')) {
-                addLog('正在恢复默认配置...', 'warning');
-                setTimeout(() => addLog('配置已恢复到默认值', 'success'), 1000);
-            }
-        }
-
-        function savePlan() {
-            addLog('正在保存执行计划...', 'info');
-            setTimeout(() => addLog('执行计划保存成功', 'success'), 1000);
-        }
-
-        function exportPlan() {
-            addLog('正在导出配置文件...', 'info');
-            setTimeout(() => addLog('配置文件已导出到: config/custom_plan.json', 'success'), 1000);
-        }
-
-        function importPlan() {
-            addLog('正在导入配置文件...', 'info');
-            setTimeout(() => addLog('配置文件导入成功', 'success'), 1000);
-        }
-
-        // Tab 切换功能
-        document.addEventListener('DOMContentLoaded', function() {
-            refreshPowerStatus();
-            refreshDashboard();
-            // Tab 按钮点击事件
-            document.querySelectorAll('.tab-btn').forEach(btn => {
-                btn.addEventListener('click', function() {
-                    // 更新 Tab 按钮状态
-                    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-                    this.classList.add('active');
-
-                    // 切换 Tab 内容
-                    const tabId = this.dataset.tab;
-                    document.querySelectorAll('.tab-pane').forEach(pane => pane.classList.remove('active'));
-                    document.getElementById(tabId).classList.add('active');
-                });
-            });
-        });
-    </script>
 </body>
 </html>

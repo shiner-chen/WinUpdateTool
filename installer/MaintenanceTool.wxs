@@ -21,6 +21,7 @@
                     <Directory Id="DiagnosticScripts" Name="diagnostic">
                         <Component Id="DiagnosticCommon" Guid="*"><File Source="$(var.Payload)\scripts\diagnostic\collector-common.ps1" /></Component>
                         <Component Id="DiagnosticOverview" Guid="*"><File Source="$(var.Payload)\scripts\diagnostic\overview.ps1" /></Component>
+                        <Component Id="DiagnosticHardware" Guid="*"><File Source="$(var.Payload)\scripts\diagnostic\hardware.ps1" /></Component>
                         <Component Id="DiagnosticEvents" Guid="*"><File Source="$(var.Payload)\scripts\diagnostic\events.ps1" /></Component>
                         <Component Id="DiagnosticChanges" Guid="*"><File Source="$(var.Payload)\scripts\diagnostic\changes.ps1" /></Component>
                         <Component Id="DiagnosticDumps" Guid="*"><File Source="$(var.Payload)\scripts\diagnostic\dump-inventory.ps1" /></Component>
@@ -71,6 +72,9 @@
                             <File Source="$(var.Payload)\scripts\power\usb-selective-suspend.ps1" />
                         </Component>
                     </Directory>
+                    <Directory Id="SystemScripts" Name="system">
+                        <Component Id="NetworkPowerStatus" Guid="*"><File Source="$(var.Payload)\scripts\system\network-power.ps1" /></Component>
+                    </Directory>
                     <Directory Id="RegistryPol" Name="registry-pol">
                         <Component Id="GptUpdater" Guid="*">
                             <File Source="$(var.Payload)\scripts\registry-pol\gpt-updater.ps1" />
@@ -97,6 +101,8 @@
             <ComponentRef Id="AdlinkModels" />
             <ComponentRef Id="DiagnosticCommon" />
             <ComponentRef Id="DiagnosticOverview" />
+            <ComponentRef Id="DiagnosticHardware" />
+            <ComponentRef Id="NetworkPowerStatus" />
             <ComponentRef Id="DiagnosticEvents" />
             <ComponentRef Id="DiagnosticChanges" />
             <ComponentRef Id="DiagnosticDumps" />

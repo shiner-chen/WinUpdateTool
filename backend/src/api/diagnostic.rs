@@ -12,6 +12,13 @@ async fn overview(req: HttpRequest) -> HttpResponse {
     HttpResponse::Ok().json(ApiResponse::ok("系统概况", data))
 }
 
+#[get("/diagnostic/hardware")]
+async fn hardware(req: HttpRequest) -> HttpResponse {
+    if !is_local_request(&req) { return HttpResponse::Forbidden().finish(); }
+    let data = scans::collect("hardware", "diagnostic/hardware.ps1", vec![]).await;
+    HttpResponse::Ok().json(ApiResponse::ok("硬件概况", data))
+}
+
 #[get("/diagnostic/dump-type")]
 async fn dump_type(req: HttpRequest) -> HttpResponse {
     if !is_local_request(&req) { return HttpResponse::Forbidden().finish(); }
@@ -100,5 +107,5 @@ async fn export(
 }
 
 pub fn configure(cfg: &mut web::ServiceConfig) {
-    cfg.service(overview).service(dump_type).service(scan).service(export);
+    cfg.service(overview).service(hardware).service(dump_type).service(scan).service(export);
 }

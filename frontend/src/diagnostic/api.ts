@@ -53,13 +53,4 @@ export async function exportDiagnostics<T>(body: object, onLog: (message: string
   }
 }
 
-declare global {
-  interface Window {
-    choosePatchDirectory?: (currentDirectory: string) => Promise<string | null>;
-  }
-}
-
-export function chooseDirectory(path: string) {
-  if (!window.choosePatchDirectory) throw Error('目录选择不可用，请手动输入目录')
-  return window.choosePatchDirectory(path)
-}
+export { chooseDirectory } from '../shared.ts'

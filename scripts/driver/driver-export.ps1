@@ -1,5 +1,9 @@
 ﻿#Requires -Version 5.1
-param([Parameter(Mandatory=$true)][string]$Destination)
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory=$true)][string]$Destination,
+    [switch]$Selected
+)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot '..\common\admin-check.ps1')
@@ -8,7 +12,17 @@ Set-StrictMode -Version Latest
 $logFile = Get-MaintenanceLogPath 'driver-export.log'
 
 try {
-    Assert-Admin | Out-Null
+    if (-not (Test-IsAdmin)) { throw [UnauthorizedAccessException]::new("请以管理员身份启动维护工具，再备份驱动。") }
+    $packages = @('*')
+    if ($Selected) {
+        $packages = ConvertFrom-Json -InputObject ([Console]::In.ReadToEnd())
+        if ($packages -isnot [array] -or $packages.Count -eq 0 -or @($packages | Where-Object {
+            $_ -isnot [string] -or $_ -notmatch '\Aoem[0-9]{1,10}\.inf\z'
+        }).Count -gt 0) {
+            throw '请指定有效的第三方驱动 INF 名称。'
+        }
+        $packages = @($packages | Sort-Object -Unique)
+    }
     if ($Destination -notmatch '^[a-zA-Z]:[\\/]') { throw '请输入 Windows 本地备份目录的绝对路径。' }
     $directory = [IO.DirectoryInfo]::new([IO.Path]::GetFullPath($Destination))
     $drive = [IO.DriveInfo]::new($directory.Root.FullName)
@@ -35,10 +49,17 @@ try {
 
     Write-Log -LogFile $logFile -Level INFO -Message "正在导出第三方驱动到 $path"
     $tool = Join-Path $env:SystemRoot 'System32\pnputil.exe'
-    & $tool /export-driver '*' $path | ForEach-Object {
-        if ($_) { Write-Log -LogFile $logFile -Level INFO -Message $_ }
+    foreach ($package in $packages) {
+        if ($Selected) {
+            Write-Log -LogFile $logFile -Level INFO -Message "正在备份 $package"
+        }
+        & $tool /export-driver $package $path | ForEach-Object {
+            if ($_) { Write-Log -LogFile $logFile -Level INFO -Message $_ }
+        }
+        if ($LASTEXITCODE -ne 0) {
+            throw "PnPUtil 未能导出 $package（退出码 $LASTEXITCODE）。请查看日志和备份目录。"
+        }
     }
-    if ($LASTEXITCODE -ne 0) { throw "PnPUtil 导出失败（退出码 $LASTEXITCODE）。请查看日志和备份目录。" }
     $count = @(Get-ChildItem -LiteralPath $path -File -Filter '*.inf' -Recurse).Count
     if ($count -eq 0) { throw 'Windows 未导出任何 INF 文件。' }
     [IO.File]::Move($pending,$marker)

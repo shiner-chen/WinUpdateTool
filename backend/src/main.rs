@@ -81,19 +81,19 @@ async fn index() -> HttpResponse {
         .body(include_str!("../../frontend/index.html"))
 }
 
-async fn diagnostic_js() -> HttpResponse {
+async fn app_js() -> HttpResponse {
     HttpResponse::Ok().content_type("text/javascript; charset=utf-8")
-        .body(include_bytes!("../../frontend/dist/diagnostic.js").as_slice())
+        .body(include_bytes!("../../frontend/dist/app.js").as_slice())
 }
 
-async fn diagnostic_css() -> HttpResponse {
+async fn app_css() -> HttpResponse {
     HttpResponse::Ok().content_type("text/css; charset=utf-8")
-        .body(include_bytes!("../../frontend/dist/diagnostic.css").as_slice())
+        .body(include_bytes!("../../frontend/dist/app.css").as_slice())
 }
 
 fn configure_routes(cfg: &mut web::ServiceConfig) {
-    cfg.route("/assets/diagnostic.js", web::get().to(diagnostic_js))
-        .route("/assets/diagnostic.css", web::get().to(diagnostic_css));
+    cfg.route("/assets/app.js", web::get().to(app_js))
+        .route("/assets/app.css", web::get().to(app_css));
     cfg.service(
         web::resource(["/", "/index.html"])
             .route(web::get().to(index))
@@ -105,7 +105,8 @@ fn configure_routes(cfg: &mut web::ServiceConfig) {
             .configure(api::power::configure)
             .configure(api::patches::configure)
             .configure(api::system::configure)
-            .configure(api::diagnostic::configure),
+            .configure(api::diagnostic::configure)
+            .configure(api::plan::configure),
     );
 }
 

@@ -1,5 +1,5 @@
 fn main() {
-    for asset in ["diagnostic.js", "diagnostic.css"] {
+    for asset in ["app.js", "app.css"] {
         let path = format!("../frontend/dist/{asset}");
         println!("cargo:rerun-if-changed={path}");
         assert!(

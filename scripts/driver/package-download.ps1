@@ -3,13 +3,15 @@ param(
     [Parameter(Mandatory=$true)][string]$Model,
     [Parameter(Mandatory=$true)][ValidateSet('Windows 10', 'Windows 11', 'Windows 10\11', 'All')][string]$Category,
     [Parameter(Mandatory=$true)][int]$PackageId,
-    [string]$Destination = (Join-Path $env:LOCALAPPDATA 'ADLINK Maintenance Tool\Drivers')
+    [string]$Destination = (Join-Path $env:LOCALAPPDATA 'ADLINK Maintenance Tool\Drivers'),
+    [switch]$Install
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $ProgressPreference = 'SilentlyContinue'
 . (Join-Path $PSScriptRoot '..\common\json-output.ps1')
+. (Join-Path $PSScriptRoot '..\common\admin-check.ps1')
 
 function Connect-AdlinkAccount {
     param([uri]$Origin, [int]$ProductId, $Session, [string]$Email, [string]$Password)
@@ -143,6 +145,7 @@ function Save-AdlinkDriver {
 }
 
 try {
+    if ($Install -and -not (Test-IsAdmin)) { throw [UnauthorizedAccessException]::new("请以管理员身份启动维护工具，再下载并安装驱动。") }
     [Console]::InputEncoding = [Text.UTF8Encoding]::new($false)
     $credentials = ConvertFrom-Json -InputObject ([Console]::In.ReadToEnd())
     if (-not $credentials.email -or -not $credentials.password) { throw '请输入 ADLINK 登录邮箱和密码。' }
@@ -187,7 +190,31 @@ try {
     Write-Output 'ADLINK 官网登录成功，正在连接下载服务器…'
     $download = [uri]"$($endpoint.AbsoluteUri)?pdNo=$id&type=DR&id=$PackageId&isLogin=Y&lang=zh_cn&MainCategory="
     Save-AdlinkDriver -Catalog $catalog -Url $download -Session $session -File $file -Size $size
-    Write-JsonOutput -Success $true -Message "驱动已下载到 $file" -Data @{path = $file; size_bytes = $size; id = $PackageId}
+    $data = @{ path = $file; size_bytes = $size; id = $PackageId }
+    if ($Install) {
+        try {
+            . (Join-Path $PSScriptRoot '..\common\logger.ps1')
+            . (Join-Path $PSScriptRoot 'driver-package-install.ps1')
+            $logFile = Get-MaintenanceLogPath 'driver-package-install.log'
+            $package = Get-Item -LiteralPath $file -Force
+            if ($package -isnot [IO.FileInfo] -or $package.Extension -notin '.zip', '.msi', '.exe' -or
+                $package.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) {
+                throw '该驱动包无法自动安装。请选择官网提供的安装方式。'
+            }
+            $result = Install-OfflineDriverPackage -Package $package
+            $data.reboot_required = $result.reboot_required
+            if ($result.status -ne 'processed') { throw $result.message }
+        } catch {
+            Write-JsonError -Message "驱动已下载到 $file，安装未完成。$($_.Exception.Message)" -ErrorCode 'DRIVER_INSTALL_INCOMPLETE' -Data $data
+            exit 1
+        }
+        Write-JsonOutput -Success $true -Message "已下载安装并处理驱动包：$($package.Name)。" -Data $data
+    } else {
+        Write-JsonOutput -Success $true -Message "驱动已下载到 $file" -Data $data
+    }
+} catch [UnauthorizedAccessException] {
+    Write-JsonError -Message $_.Exception.Message -ErrorCode 'PERMISSION_DENIED'
+    exit 1
 } catch [System.Security.Authentication.AuthenticationException] {
     Write-JsonError -Message $_.Exception.Message -ErrorCode 'ADLINK_LOGIN_FAILED'
     exit 1
