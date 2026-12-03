@@ -73,6 +73,7 @@
                         </Component>
                     </Directory>
                     <Directory Id="SystemScripts" Name="system">
+                        <Component Id="SystemMonitor" Guid="*"><File Source="$(var.Payload)\scripts\system\monitor.ps1" /></Component>
                         <Component Id="NetworkPowerStatus" Guid="*"><File Source="$(var.Payload)\scripts\system\network-power.ps1" /></Component>
                     </Directory>
                     <Directory Id="RegistryPol" Name="registry-pol">
@@ -102,6 +103,7 @@
             <ComponentRef Id="DiagnosticCommon" />
             <ComponentRef Id="DiagnosticOverview" />
             <ComponentRef Id="DiagnosticHardware" />
+            <ComponentRef Id="SystemMonitor" />
             <ComponentRef Id="NetworkPowerStatus" />
             <ComponentRef Id="DiagnosticEvents" />
             <ComponentRef Id="DiagnosticChanges" />

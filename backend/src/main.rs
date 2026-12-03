@@ -91,9 +91,16 @@ async fn app_css() -> HttpResponse {
         .body(include_bytes!("../../frontend/dist/app.css").as_slice())
 }
 
+async fn adlink_logo() -> HttpResponse {
+    HttpResponse::Ok()
+        .content_type("image/png")
+        .body(include_bytes!("../../frontend/assets/adlink-logo.png").as_slice())
+}
+
 fn configure_routes(cfg: &mut web::ServiceConfig) {
     cfg.route("/assets/app.js", web::get().to(app_js))
-        .route("/assets/app.css", web::get().to(app_css));
+        .route("/assets/app.css", web::get().to(app_css))
+        .route("/assets/adlink-logo.png", web::get().to(adlink_logo));
     cfg.service(
         web::resource(["/", "/index.html"])
             .route(web::get().to(index))
@@ -131,6 +138,17 @@ mod tests {
             let body = test::read_body(response).await;
             let html = std::str::from_utf8(&body).unwrap();
             assert!(html.contains("ADLINK 工控机维护工具 - UI 原型"));
+            assert!(html.contains(r#"src="/assets/adlink-logo.png""#));
+            assert!(!html.contains("本机电源管理"));
         }
+
+        let request = test::TestRequest::get().uri("/assets/adlink-logo.png").to_request();
+        let response = test::call_service(&app, request).await;
+        assert_eq!(response.status(), 200);
+        assert_eq!(response.headers().get(header::CONTENT_TYPE).unwrap(), "image/png");
+        assert_eq!(
+            test::read_body(response).await.as_ref(),
+            include_bytes!("../../frontend/assets/adlink-logo.png"),
+        );
     }
 }

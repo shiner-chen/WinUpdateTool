@@ -7,6 +7,7 @@ import { changePowerSetting, refreshPowerStatus, rollback } from './power.ts';
 import { loadPatches, installSelectedPatches } from './patches.ts';
 import { selectAll, clearAll, saveConfig, resetConfig, exportPlan, importPlan } from './prototype.ts';
 import './diagnostic/main.tsx';
+import { setMonitorActive } from './monitor/MonitorPage.tsx';
 
 const titles = {
     dashboard: '仪表盘',
@@ -15,17 +16,20 @@ const titles = {
     power: '电源管理',
     patches: '系统补丁',
     diagnostic: '故障诊断',
+    monitor: '系统监测',
     config: '高级配置',
 };
 
 const navigation = document.querySelectorAll<HTMLElement>('.nav-item[data-page]');
 for (const item of navigation) {
-    item.addEventListener('click', () => {
+    item.addEventListener('click', event => {
+        event.preventDefault();
         const page = item.dataset.page as keyof typeof titles;
         if (!Object.hasOwn(titles, page)) return;
         for (const link of navigation) link.classList.toggle('active', link === item);
         for (const panel of document.querySelectorAll('.page')) panel.classList.toggle('active', panel.id === page);
         element('page-title').textContent = titles[page];
+        setMonitorActive(page === 'monitor');
         if (page === 'driver') loadDriverCatalog();
         if (page === 'dashboard') {
             void refreshDashboard();
