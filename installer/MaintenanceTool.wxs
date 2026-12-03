@@ -18,6 +18,13 @@
                 <Component Id="AdlinkModels" Guid="*"><File Source="$(var.Payload)\支持产品.psd1" /></Component>
                 <Directory Id="WebView2" Name="WebView2" />
                 <Directory Id="Scripts" Name="scripts">
+                    <Directory Id="DiagnosticScripts" Name="diagnostic">
+                        <Component Id="DiagnosticCommon" Guid="*"><File Source="$(var.Payload)\scripts\diagnostic\collector-common.ps1" /></Component>
+                        <Component Id="DiagnosticOverview" Guid="*"><File Source="$(var.Payload)\scripts\diagnostic\overview.ps1" /></Component>
+                        <Component Id="DiagnosticEvents" Guid="*"><File Source="$(var.Payload)\scripts\diagnostic\events.ps1" /></Component>
+                        <Component Id="DiagnosticChanges" Guid="*"><File Source="$(var.Payload)\scripts\diagnostic\changes.ps1" /></Component>
+                        <Component Id="DiagnosticDumps" Guid="*"><File Source="$(var.Payload)\scripts\diagnostic\dump-inventory.ps1" /></Component>
+                    </Directory>
                     <Directory Id="DriverScripts" Name="driver">
                         <Component Id="AdlinkCatalog" Guid="*"><File Source="$(var.Payload)\scripts\driver\adlink-packages.ps1" /></Component>
                         <Component Id="AdlinkDriverDownload" Guid="*"><File Source="$(var.Payload)\scripts\driver\package-download.ps1" /></Component>
@@ -88,6 +95,11 @@
             <ComponentRef Id="AdlinkCatalog" />
             <ComponentRef Id="AdlinkDriverDownload" />
             <ComponentRef Id="AdlinkModels" />
+            <ComponentRef Id="DiagnosticCommon" />
+            <ComponentRef Id="DiagnosticOverview" />
+            <ComponentRef Id="DiagnosticEvents" />
+            <ComponentRef Id="DiagnosticChanges" />
+            <ComponentRef Id="DiagnosticDumps" />
             <ComponentRef Id="DriverInventory" />
             <ComponentRef Id="DriverExport" />
             <ComponentRef Id="DriverInstall" />

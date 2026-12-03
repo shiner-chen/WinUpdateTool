@@ -587,64 +587,16 @@ PUT /api/v1/system/usb-redirection
 
 ## 8. 故障诊断 API
 
-### 8.1 收集蓝屏日志
-```http
-POST /api/v1/diagnostic/collect-bsod
-```
+| 请求 | 返回 |
+|---|---|
+| GET /api/v1/diagnostic/overview | 系统概况及各来源读取状态。 |
+| GET /api/v1/diagnostic/dump-type | 当前配置、转储文件名称、大小和读取状态。 |
+| POST /api/v1/diagnostic/scan | 扫描标识、故障分析、变更线索与本次扫描可选的转储。 |
+| POST /api/v1/diagnostic/export | ZIP 导出进度、保存路径、大小与转储处理结果。 |
 
-**请求体：**
-```json
-{
-  "output_path": "C:\\DiagnosticLogs"
-}
-```
+扫描请求示例为 {"days":7}。支持 7、30、90。相同范围共享在途扫描，范围不同时返回 409。时间以 UTC Unix 秒传输。扫描保留最近三份，每份可导出 30 分钟。
 
-**响应示例：**
-```json
-{
-  "success": true,
-  "data": {
-    "task_id": "task_bsod_20261201_103035",
-    "files_found": 3
-  }
-}
-```
-
-### 8.2 设置转储类型
-```http
-PUT /api/v1/diagnostic/dump-type
-```
-
-**请求体：**
-```json
-{
-  "type": "small"  // small | kernel | complete | automatic
-}
-```
-
-**响应示例：**
-```json
-{
-  "success": true,
-  "message": "转储类型已设置为小内存转储"
-}
-```
-
-### 8.3 查询转储配置
-```http
-GET /api/v1/diagnostic/dump-type
-```
-
-**响应示例：**
-```json
-{
-  "success": true,
-  "data": {
-    "current_type": "small",
-    "dump_file_path": "C:\\Windows\\MEMORY.DMP"
-  }
-}
-```
+导出请求示例为 {"scan_id":"扫描返回的标识","output_path":"C:\\DiagnosticLogs","dump_ids":[]}。目标目录须已存在。转储标识取自该次扫描响应的 dumps 对象。导出返回 application/x-ndjson，type 为 log 时提供进度消息，为 result 时提供最终状态和响应。过期快照返回 SCAN_EXPIRED。报告从 ZIP 解压后可离线打开。
 
 ---
 

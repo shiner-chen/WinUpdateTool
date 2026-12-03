@@ -33,6 +33,17 @@ try {
     Copy-Item -LiteralPath (Join-Path $repo 'scripts') -Destination $payload -Recurse
     Copy-Item -LiteralPath (Join-Path $repo '支持产品.psd1') -Destination $payload
 
+    Push-Location -LiteralPath (Join-Path $repo 'frontend')
+    try {
+        $npmArgs = @('ci', '--no-audit', '--no-fund')
+        if ($Offline) { $npmArgs += '--offline' }
+        & npm.cmd @npmArgs
+        if ($LASTEXITCODE -ne 0) { throw 'npm ci failed. Prepare the frontend dependency cache when building offline.' }
+        & npm.cmd run build
+        if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed.' }
+    }
+    finally { Pop-Location }
+
     foreach ($arch in $Architecture) {
         $target = $targets[$arch]
         $runtime = Join-Path $runtimeRoot $arch

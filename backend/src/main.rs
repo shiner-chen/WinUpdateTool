@@ -10,6 +10,7 @@ use tracing_subscriber::{fmt, prelude::*, EnvFilter};
 
 mod api;
 mod models;
+mod diagnostic;
 mod services;
 
 #[cfg(windows)]
@@ -49,6 +50,7 @@ fn start_server(
     let address = listener.local_addr()?;
     let port = web::Data::new(ListeningPort(address.port()));
     let patch_events = web::Data::new(tokio::sync::broadcast::channel::<serde_json::Value>(128).0);
+    let scans = web::Data::new(diagnostic::scans::ScanStore::default());
     let power_lock = web::Data::from(power_lock);
     let server = HttpServer::new(move || {
         let cors = Cors::default()
@@ -59,6 +61,7 @@ fn start_server(
         App::new()
             .app_data(power_lock.clone())
             .app_data(port.clone())
+            .app_data(scans.clone())
             .app_data(patch_events.clone())
             .wrap(cors)
             .wrap(middleware::Logger::default())
@@ -78,7 +81,19 @@ async fn index() -> HttpResponse {
         .body(include_str!("../../frontend/index.html"))
 }
 
+async fn diagnostic_js() -> HttpResponse {
+    HttpResponse::Ok().content_type("text/javascript; charset=utf-8")
+        .body(include_bytes!("../../frontend/dist/diagnostic.js").as_slice())
+}
+
+async fn diagnostic_css() -> HttpResponse {
+    HttpResponse::Ok().content_type("text/css; charset=utf-8")
+        .body(include_bytes!("../../frontend/dist/diagnostic.css").as_slice())
+}
+
 fn configure_routes(cfg: &mut web::ServiceConfig) {
+    cfg.route("/assets/diagnostic.js", web::get().to(diagnostic_js))
+        .route("/assets/diagnostic.css", web::get().to(diagnostic_css));
     cfg.service(
         web::resource(["/", "/index.html"])
             .route(web::get().to(index))
@@ -89,7 +104,8 @@ fn configure_routes(cfg: &mut web::ServiceConfig) {
             .configure(api::drivers::configure)
             .configure(api::power::configure)
             .configure(api::patches::configure)
-            .configure(api::system::configure),
+            .configure(api::system::configure)
+            .configure(api::diagnostic::configure),
     );
 }
 

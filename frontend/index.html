@@ -590,6 +590,8 @@
             }
         }
     </style>
+    <link rel="stylesheet" href="/assets/diagnostic.css">
+    <script type="module" src="/assets/diagnostic.js"></script>
 </head>
 <body>
     <div class="app">
@@ -1077,40 +1079,7 @@
 
                 <!-- 故障诊断页面 -->
                 <div class="page" id="diagnostic">
-                    <div class="card">
-                        <div class="card-title">🔍 系统信息</div>
-                        <table style="width: 100%; border-collapse: collapse;">
-                            <tr style="border-bottom: 1px solid var(--border);">
-                                <td style="padding: 12px; font-weight: 500;">产品型号</td>
-                                <td style="padding: 12px; color: var(--text-secondary);">IMB-C47</td>
-                            </tr>
-                            <tr style="border-bottom: 1px solid var(--border);">
-                                <td style="padding: 12px; font-weight: 500;">BIOS 版本</td>
-                                <td style="padding: 12px; color: var(--text-secondary);">2.00.10</td>
-                            </tr>
-                            <tr style="border-bottom: 1px solid var(--border);">
-                                <td style="padding: 12px; font-weight: 500;">操作系统</td>
-                                <td style="padding: 12px; color: var(--text-secondary);">Windows 11 Pro 23H2</td>
-                            </tr>
-                            <tr style="border-bottom: 1px solid var(--border);">
-                                <td style="padding: 12px; font-weight: 500;">处理器</td>
-                                <td style="padding: 12px; color: var(--text-secondary);">Intel Core i7-1265U</td>
-                            </tr>
-                            <tr>
-                                <td style="padding: 12px; font-weight: 500;">内存</td>
-                                <td style="padding: 12px; color: var(--text-secondary);">16 GB DDR4</td>
-                            </tr>
-                        </table>
-                    </div>
-
-                    <div class="card">
-                        <div class="card-title">🛠️ 蓝屏日志收集</div>
-                        <div class="btn-group">
-                            <button class="btn btn-primary" onclick="collectBSOD()">收集蓝屏日志</button>
-                            <button class="btn btn-secondary" onclick="setDumpType()">设置转储类型</button>
-                            <button class="btn btn-secondary" onclick="queryDumpType()">查询转储配置</button>
-                        </div>
-                    </div>
+                    <div id="diagnostic-root"></div>
                 </div>
 
                 <!-- 高级配置页面 -->
@@ -1375,6 +1344,7 @@
                 document.getElementById('page-title').textContent = titles[pageId];
                 if (pageId === 'driver' && !driverCatalog) queryDriverCatalog();
                 if (pageId === 'dashboard') refreshDashboard();
+                if (pageId === 'diagnostic') window.dispatchEvent(new Event('diagnostic-open'));
             });
         });
 
@@ -2032,22 +2002,6 @@
                 setPatchBusy(false);
                 if (patchView) await loadPatches(patchView);
             }
-        }
-
-        // 故障诊断功能
-        function collectBSOD() {
-            addLog('正在收集蓝屏日志...', 'info');
-            setTimeout(() => addLog('蓝屏日志收集完成', 'success'), 2000);
-        }
-
-        function setDumpType() {
-            addLog('设置转储类型为小内存转储', 'info');
-            setTimeout(() => addLog('转储类型设置完成', 'success'), 1000);
-        }
-
-        function queryDumpType() {
-            addLog('查询转储配置...', 'info');
-            setTimeout(() => addLog('当前转储类型: 小内存转储', 'info'), 1000);
         }
 
         // 配置管理功能

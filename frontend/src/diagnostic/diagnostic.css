@@ -1,0 +1,29 @@
+.diagnostic-ui { max-width: 1120px; margin-inline: auto; }
+.diag-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.diagnostic-ui select, .diagnostic-ui input:not([type=checkbox]) { padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-card); color: inherit; }
+.diagnostic-ui input:not([type=checkbox]) { width: min(32rem, 60vw); }
+.diag-machine, .diag-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 12px; margin-top: 16px; }
+.diag-machine div, .diag-counts button { background: var(--bg-main, #f4f7fa); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+.diag-machine dt { color: var(--text-secondary); font-size: 13px; }
+.diag-machine dd { margin: 4px 0 0; overflow-wrap: anywhere; }
+.diag-counts button, .diag-trend button { cursor: pointer; font: inherit; color: inherit; }
+.diag-counts button { text-align: left; }
+.diag-counts strong { display: block; font-size: 24px; margin-top: 4px; }
+.diag-counts button[aria-pressed=true], .diag-trend button[aria-pressed=true] { border-color: var(--primary); background: #e4f1ff; }
+.diag-trend { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(42px, 1fr); overflow-x: auto; gap: 4px; margin-bottom: 16px; }
+.diag-trend button { display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 4px; min-height: 112px; border: 1px solid transparent; border-radius: 5px; background: transparent; }
+.diag-bar { display: block; width: min(58%, 24px); border-radius: 4px 4px 0 0; background: var(--primary); }
+.diag-sources, .diag-finding, .diag-incident { margin-top: 12px; }
+.diag-finding { padding: 12px 0; border-top: 1px solid var(--border); }
+.diagnostic-ui summary { cursor: pointer; }
+.diagnostic-ui ul, .diagnostic-ui details details, .diag-incident { margin-inline-start: 18px; }
+.diagnostic-ui p, .diagnostic-ui pre { margin-block: 8px; }
+.diagnostic-ui pre, .diag-path { white-space: pre-wrap; overflow-wrap: anywhere; }
+.diagnostic-ui pre { background: var(--bg-main, #f4f7fa); padding: 8px; }
+.diag-scroll { overflow-x: auto; }
+.diagnostic-ui table { border-collapse: collapse; width: 100%; }
+.diagnostic-ui th, .diagnostic-ui td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+.diagnostic-ui fieldset { border: 1px solid var(--border); padding: 12px; margin-bottom: 12px; }
+.diag-check { display: block; padding: 4px 0; }
+.diag-check input { margin-right: 8px; }
+.diag-notice { border-left: 3px solid #b85416; padding: 8px 12px; }

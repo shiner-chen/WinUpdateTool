@@ -92,7 +92,7 @@ python3 cli/maintenance_cli.py optimize
 
 ### 方式三：编译 Windows Rust 后端
 
-构建机需要 Rust stable（MSVC）、Visual Studio 2022 Build Tools 和 Windows SDK。按目标架构安装 MSVC v143 C++ 组件。若要在 ARM64 Windows 上同时构建 x64 版，需要 ARM64 和 x64/x86 两个组件。
+构建机需要 Node.js 24 LTS、Rust stable（MSVC）、Visual Studio 2022 Build Tools 和 Windows SDK。请先按「故障诊断」一节生成前端资源。按目标架构安装 MSVC v143 C++ 组件。若要在 ARM64 Windows 上同时构建 x64 版，需要 ARM64 和 x64/x86 两个组件。
 
 从仓库根目录进入 `backend`。以下命令会为当前 Rust 工具链准备两个目标，并将发布版写入各架构的 `backend/target/<目标>/release/`。
 
@@ -119,6 +119,20 @@ cargo build --release --locked --target x86_64-pc-windows-msvc
 进入「驱动管理」，选择机型和 Windows 版本，点击「查询官网目录」。在 Parallels 等无法自动识别机型的环境中，可以手动选择 IMB-C47。选中单个驱动包，输入 ADLINK 账户信息并点击「登录并下载」，页面会显示下载进度及保存路径。默认保存到 %LOCALAPPDATA%\ADLINK Maintenance Tool\Drivers。
 
 「安装离线驱动包」可直接选择下载保存目录，逐个处理目录中的 ZIP、MSI 和 EXE。留空时使用默认下载目录。恢复驱动备份或处理已解压的 INF 目录时使用「导入驱动」。备份、导入及安装需要以管理员身份运行，页面会逐项显示结果和重启提示。驱动包需与目标设备及 Windows 架构匹配。
+
+### 故障诊断
+
+首次在开发机运行时，使用 Node.js 24 LTS 构建 React 诊断页面。
+
+~~~powershell
+cd frontend
+npm.cmd ci
+npm.cmd run build
+cd ..\backend
+cargo run --locked --features desktop
+~~~
+
+在「故障诊断」选择最近 7、30 或 90 天后扫描。按类别或趋势中的日期筛选记录，并展开查看事件详情和故障前的补丁、驱动变更。导出时指定本地目录，生成包含离线 HTML 与 JSON 的 ZIP。需要转储时可逐项勾选。日志覆盖有限或无法读取时，界面会列出对应来源。
 
 ### Windows 桌面安装包
 

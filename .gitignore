@@ -22,3 +22,7 @@ _drivers/
 /sleep-hibernate.log
 /usb-redirection.log
 /usb-selective-suspend.log
+
+# Frontend build artifacts
+/frontend/node_modules/
+/frontend/dist/
