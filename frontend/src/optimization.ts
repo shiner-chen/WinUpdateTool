@@ -1,8 +1,10 @@
 import { element, errorMessage, queryStatus, readOperation } from './shared.ts';
 import type { ApiResponse, LogLevel } from './shared.ts';
 import { refreshPowerStatus } from './power.ts';
+import { recordRun } from './settings.ts';
+import type { Run } from './settings.ts';
 
-type Log = (message: string) => void;
+type Log = (message: string, level: LogLevel) => void;
 type ReadTask = { query: string };
 type WriteTask = {
     endpoint: string;
@@ -27,19 +29,29 @@ const tasks: Readonly<Record<string, Task>> = {
     },
     driver_inventory: { query: 'drivers/list' },
     patch_install: { endpoint: 'patches/install', method: 'POST', body: () => ({ mode: 'online' }) },
-    patch_backup: { unavailable: '补丁安装包备份尚未接入。' },
+    patch_backup: {
+        endpoint: 'patches/backup',
+        method: 'POST',
+        body: () => ({ directory: element<HTMLInputElement>('patch-directory').value.trim() }),
+    },
     patch_installed: { query: 'patches/installed' },
     set_high_performance: power('mode', { mode: 'high_performance' }),
     disable_usb_power_save: power('usb-selective-suspend', { action: 'disable' }),
     disable_usb_redirect: power('usb-redirection', { action: 'disable' }),
     disable_sleep: power('sleep', { action: 'disable' }),
     power_status: { query: 'system/status' },
-    disable_firewall: { unavailable: '防火墙配置尚未接入。' },
-    disable_automatic_updates: { unavailable: '自动更新配置尚未接入。' },
-    disable_defender: { unavailable: 'Defender 配置尚未接入。' },
-    disable_network_power_save: { unavailable: '网卡节能配置尚未接入。' },
+    firewall_status: { query: 'system/firewall' },
+    enable_firewall: { endpoint: 'system/firewall', method: 'PUT', body: () => ({ action: 'enable' }) },
+    disable_firewall: { unavailable: '当前版本不支持关闭防火墙。' },
+    automatic_updates_status: { query: 'system/automatic-updates' },
+    enable_automatic_updates: { endpoint: 'system/automatic-updates', method: 'PUT', body: () => ({ action: 'enable' }) },
+    disable_automatic_updates: { unavailable: '当前版本不支持关闭自动更新。' },
+    defender_status: { query: 'system/defender' },
+    enable_defender: { endpoint: 'system/defender', method: 'PUT', body: () => ({ action: 'enable' }) },
+    disable_defender: { unavailable: '当前版本不支持关闭 Defender 实时保护。' },
+    disable_network_power_save: { endpoint: 'system/network-power', method: 'PUT', body: () => ({}) },
     network_power_status: { query: 'system/network-power' },
-    set_small_dump: { unavailable: '转储设置尚未接入。' },
+    set_small_dump: { endpoint: 'diagnostic/dump-type', method: 'PUT', body: () => ({}) },
     collect_bsod: { unavailable: '请从「故障诊断」选择转储文件和诊断包保存目录。' },
     system_information: { query: 'diagnostic/overview' },
     hardware_information: { query: 'diagnostic/hardware' },
@@ -57,8 +69,6 @@ export function taskUnavailable(id: string): string | undefined {
 
 const planLog = element('log-container');
 const functionsLog = element('functions-log');
-const functionChoices = document.querySelectorAll<HTMLInputElement>('#functions [data-function-task]');
-const functionButtons = document.querySelectorAll<HTMLButtonElement>('#functions button[data-action]');
 const startButton = element<HTMLButtonElement>('start-optimization');
 let running = false;
 let ready = false;
@@ -66,7 +76,7 @@ let plan: readonly PlanEntry[] = [];
 
 function updateRunControls() {
     startButton.disabled = running || !ready || plan.length === 0;
-    for (const control of [...functionChoices, ...functionButtons]) control.disabled = running;
+    document.dispatchEvent(new Event('task-running-changed'));
 }
 
 export function setOptimizationPlan(entries: readonly PlanEntry[], loaded: boolean) {
@@ -122,20 +132,13 @@ export async function startOptimization() {
     await runTasks(plan, planLog, '确认执行默认计划吗？', showProgress);
 }
 
-export async function executeSelected() {
-    if (running) return;
+export function isTaskRunning() {
+    return running;
+}
 
-    const selected = [...functionChoices].filter(choice => choice.checked).map(choice => {
-        const id = choice.dataset.functionTask ?? '';
-        const name = choice.closest('.task-item')?.querySelector('h4')?.textContent?.trim() || id;
-        return { id, name };
-    });
-    if (selected.length === 0) {
-        functionsLog.replaceChildren();
-        addLog(functionsLog, '请至少选择一项操作。', 'warning');
-        return;
-    }
-    await runTasks(selected, functionsLog, '确认执行所选操作吗？');
+export async function executeSelected(entries: readonly PlanEntry[]) {
+    if (!entries.length) return false;
+    return runTasks(entries, functionsLog, '确认执行所选任务吗？');
 }
 
 async function runTasks(
@@ -144,15 +147,22 @@ async function runTasks(
     confirmation: string,
     progress?: typeof showProgress,
 ) {
-    if (running) return;
+    if (running) return false;
     const changes = entries.filter(({ id }) => 'endpoint' in findTask(id));
-    if (changes.length && !confirm(confirmation)) return;
+    if (changes.length && !confirm(confirmation)) return false;
 
     running = true;
     updateRunControls();
     if (progress) element('progress-section').style.display = 'block';
     logContainer.replaceChildren();
-    const log = (message: string, level?: LogLevel, data?: unknown) => addLog(logContainer, message, level, data);
+    const run: Run = { source: progress ? 'default_plan' : 'selected_tasks', started_at: Date.now(), log: [] };
+    const log = (message: string, level: LogLevel = 'info', data?: unknown) => {
+        addLog(logContainer, message, level, data);
+        if (run.log.length < 300 || level !== 'info') {
+            if (run.log.length === 300) run.log.splice(150, 1);
+            run.log.push({ text: message.slice(0, 1500), level });
+        }
+    };
     let succeeded = 0;
     let failed = 0;
     let skipped = 0;
@@ -167,7 +177,7 @@ async function runTasks(
             }
             log('正在执行：' + name);
             try {
-                const result = await runTask(task, message => log(name + ' · ' + message));
+                const result = await runTask(task, (message, level) => log(name + ' · ' + message, level));
                 // The dump-type query only requires the CrashControl setting. File inventory is supplementary.
                 const sources = id === 'dump_type' && result.data?.current_type ? [] : result.data?.sources;
                 const unread = sources?.filter(({ status }) => status !== 'read' && status !== 'empty') ?? [];
@@ -192,6 +202,12 @@ async function runTasks(
         const summary = '执行结束 · ' + succeeded + ' 项成功，' + failed + ' 项未全部完成，' + skipped + ' 项跳过';
         progress?.(summary, entries.length, entries.length);
         log(summary, failed || skipped ? 'warning' : 'success');
+        try {
+            await recordRun(run);
+        } catch (error) {
+            addLog(logContainer, '保存任务历史失败。' + errorMessage(error), 'warning');
+        }
+        return true;
     } finally {
         running = false;
         updateRunControls();

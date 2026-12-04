@@ -1,12 +1,12 @@
 use std::time::Duration;
 
-use actix_web::{web, HttpRequest, HttpResponse};
+use actix_web::{http::StatusCode, web, HttpRequest, HttpResponse};
 use futures_util::stream;
 use serde_json::{json, Value};
 use tokio::sync::{broadcast, mpsc, Mutex};
 
 use crate::models::response::ApiResponse;
-use crate::services::script_executor::ScriptExecutor;
+use crate::maintenance::{self, execute_script, Query, ScriptResult};
 use crate::ListeningPort;
 
 const LOG_CONTENT_TYPE: &str = "application/x-ndjson";
@@ -93,12 +93,16 @@ pub(super) async fn run_script_request(
         .streaming(events)
 }
 
+pub(super) async fn run_query(query: Query) -> (StatusCode, ApiResponse<Value>) {
+    script_response(maintenance::query(query, |_| {}).await)
+}
+
 pub(super) async fn run_script(
     script: &str,
     args: Vec<String>,
     timeout: Option<Duration>,
     log: impl FnMut(String),
-) -> (actix_web::http::StatusCode, ApiResponse<Value>) {
+) -> (StatusCode, ApiResponse<Value>) {
     run_script_with_input(script, args, timeout, None, log).await
 }
 
@@ -108,11 +112,12 @@ async fn run_script_with_input(
     timeout: Option<Duration>,
     input: Option<String>,
     log: impl FnMut(String),
-) -> (actix_web::http::StatusCode, ApiResponse<Value>) {
-    use actix_web::http::StatusCode;
-    let executor = ScriptExecutor::new();
-    let args = args.iter().map(String::as_str).collect::<Vec<_>>();
-    match executor.execute_with_logs(script, &args, timeout, input, log).await {
+) -> (StatusCode, ApiResponse<Value>) {
+    script_response(execute_script(script, &args, timeout, input, log).await)
+}
+
+fn script_response(result: anyhow::Result<ScriptResult>) -> (StatusCode, ApiResponse<Value>) {
+    match result {
         Ok(result) if result.success => (StatusCode::OK, ApiResponse::ok(result.message, result.data)),
         Ok(result) => {
             let status = if result.error_code.as_deref() == Some("PERMISSION_DENIED") {
@@ -125,7 +130,7 @@ async fn run_script_with_input(
             (status, ApiResponse::script_failure(result))
         }
         Err(error) => {
-            tracing::error!(%error, script, "维护脚本执行失败");
+            tracing::error!(%error, "维护脚本执行失败");
             (StatusCode::INTERNAL_SERVER_ERROR, ApiResponse::err("维护脚本执行失败，请查看后端日志"))
         }
     }

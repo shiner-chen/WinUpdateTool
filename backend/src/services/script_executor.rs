@@ -1,7 +1,8 @@
 use anyhow::{anyhow, Context, Result};
-use std::path::{Path, PathBuf};
+use std::{io, path::{Path, PathBuf}};
+#[cfg(test)]
 use std::process::Command;
-#[cfg(windows)]
+#[cfg(all(windows, test))]
 use std::os::windows::process::CommandExt;
 use std::time::Duration;
 
@@ -9,6 +10,29 @@ use crate::models::response::ScriptResult;
 
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+#[cfg(windows)]
+fn powershell() -> Result<PathBuf> {
+    use std::{ffi::OsString, os::windows::ffi::OsStringExt};
+    use windows::Win32::System::SystemInformation::GetSystemDirectoryW;
+
+    let mut directory = [0; 260];
+    let count = unsafe { GetSystemDirectoryW(Some(&mut directory)) } as usize;
+    if count == 0 || count >= directory.len() {
+        return Err(io::Error::new(io::ErrorKind::NotFound, "无法定位 Windows 系统目录").into());
+    }
+    let executable = PathBuf::from(OsString::from_wide(&directory[..count]))
+        .join(r"WindowsPowerShell\v1.0\powershell.exe");
+    if !executable.is_file() {
+        return Err(io::Error::new(io::ErrorKind::NotFound, "Windows PowerShell 5.1 不可用").into());
+    }
+    Ok(executable)
+}
+
+#[cfg(not(windows))]
+fn powershell() -> Result<PathBuf> {
+    Ok(PathBuf::from("powershell"))
+}
 
 /// PowerShell 脚本执行器
 ///
@@ -51,6 +75,21 @@ impl ScriptExecutor {
         }
     }
 
+    fn script_path(&self, script: &str) -> Result<PathBuf> {
+        let path = self.scripts_root.join(script);
+        if !path.is_file() {
+            return Err(io::Error::new(io::ErrorKind::NotFound, format!("脚本不存在: {}", path.display())).into());
+        }
+        Ok(path)
+    }
+
+    #[cfg(all(windows, feature = "cli"))]
+    pub(crate) fn check_available(&self, script: &str) -> Result<()> {
+        self.script_path(script)?;
+        powershell()?;
+        Ok(())
+    }
+
     /// 使用指定的脚本根目录（测试用）
     #[cfg(test)]
     fn with_root(root: impl Into<PathBuf>) -> Self {
@@ -62,15 +101,16 @@ impl ScriptExecutor {
     /// 执行脚本并返回解析后的结果
     ///
     /// `script_path` 相对 scripts_root，如 `power/usb-selective-suspend.ps1`
+    #[cfg(test)]
     pub fn execute(&self, script_path: &str, args: &[&str]) -> Result<ScriptResult> {
-        let full_path = self.scripts_root.join(script_path);
-        if !full_path.exists() {
-            return Err(anyhow!("脚本不存在: {}", full_path.display()));
-        }
+        let full_path = self.script_path(script_path)?;
 
-        let mut cmd = Command::new("powershell");
+        let mut cmd = Command::new(powershell()?);
         #[cfg(windows)]
         cmd.creation_flags(CREATE_NO_WINDOW);
+        if let Some(directory) = super::local_data::script_log_directory() {
+            cmd.env("ADLINK_MAINTENANCE_LOG_DIR", directory);
+        }
         cmd.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"])
             .arg(&full_path)
             .args(args)
@@ -119,13 +159,13 @@ impl ScriptExecutor {
         use std::process::Stdio;
         use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 
-        let full_path = self.scripts_root.join(script_path);
-        if !full_path.is_file() {
-            return Err(anyhow!("脚本不存在: {}", full_path.display()));
-        }
-        let mut command = tokio::process::Command::new("powershell");
+        let full_path = self.script_path(script_path)?;
+        let mut command = tokio::process::Command::new(powershell()?);
         #[cfg(windows)]
         command.creation_flags(CREATE_NO_WINDOW);
+        if let Some(directory) = super::local_data::script_log_directory() {
+            command.env("ADLINK_MAINTENANCE_LOG_DIR", directory);
+        }
         let mut child = command
             .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"])
             .arg(full_path)

@@ -1,20 +1,19 @@
 use std::time::Duration;
 
-use actix_web::{get, web, HttpRequest, HttpResponse, Responder};
+use actix_web::{get, put, web, HttpRequest, HttpResponse, Responder};
+use serde::Deserialize;
 use tracing::info;
 
-use super::script::{is_local_request, run_script};
+use super::script::{is_local_request, run_query, run_script_request, MaintenanceLock};
 
-use crate::models::response::ApiResponse;
-use crate::services::script_executor::ScriptExecutor;
+use crate::{maintenance::{self, Query}, models::response::ApiResponse};
 
 /// GET /api/v1/system/status
 #[get("/system/status")]
 async fn get_status() -> impl Responder {
     info!("查询系统状态");
 
-    let executor = ScriptExecutor::new();
-    match executor.execute("power/query-status.ps1", &[]) {
+    match maintenance::query(Query::PowerStatus, |_| {}).await {
         Ok(result) if result.success => {
             HttpResponse::Ok().json(ApiResponse::ok("系统状态查询成功", result.data))
         }
@@ -34,19 +33,59 @@ async fn network_power(req: HttpRequest) -> HttpResponse {
     if !is_local_request(&req) {
         return HttpResponse::Forbidden().finish();
     }
-    let (status, result) = run_script(
-        "system/network-power.ps1",
-        vec![],
-        Some(Duration::from_secs(30)),
-        |_| {},
-    )
-    .await;
+    let (status, result) = run_query(Query::NetworkPowerStatus).await;
     HttpResponse::build(status).json(result)
 }
 
-mod storage_health;
-#[cfg(windows)]
-mod performance;
+#[put("/system/network-power")]
+async fn disable_network_power(req: HttpRequest, lock: MaintenanceLock) -> HttpResponse {
+    run_script_request(req, lock, "system/network-power.ps1", vec!["-Disable".into()],
+        Some(Duration::from_secs(60)), None, None).await
+}
+
+const CONFIG_SCRIPT: &str = "system/configuration.ps1";
+const CONFIG_TIMEOUT: Option<Duration> = Some(Duration::from_secs(45));
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum ConfigurationAction {
+    Enable,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ConfigurationRequest {
+    action: ConfigurationAction,
+}
+
+#[get("/system/{setting:firewall|automatic-updates|defender}")]
+async fn query_configuration(req: HttpRequest, setting: web::Path<String>) -> HttpResponse {
+    if !is_local_request(&req) {
+        return HttpResponse::Forbidden().finish();
+    }
+    let query = match setting.as_str() {
+        "firewall" => Query::FirewallStatus,
+        "automatic-updates" => Query::AutomaticUpdatesStatus,
+        "defender" => Query::DefenderStatus,
+        _ => return HttpResponse::NotFound().finish(),
+    };
+    let (status, result) = run_query(query).await;
+    HttpResponse::build(status)
+        .insert_header(("Cache-Control", "no-store"))
+        .json(result)
+}
+
+#[put("/system/{setting:firewall|automatic-updates|defender}")]
+async fn change_configuration(
+    req: HttpRequest,
+    setting: web::Path<String>,
+    body: web::Json<ConfigurationRequest>,
+    lock: MaintenanceLock,
+) -> HttpResponse {
+    let ConfigurationAction::Enable = body.into_inner().action;
+    let args = vec!["-Setting".into(), setting.into_inner(), "-Enable".into()];
+    run_script_request(req, lock, CONFIG_SCRIPT, args, CONFIG_TIMEOUT, None, None).await
+}
 
 #[get("/system/performance")]
 async fn live_performance(req: HttpRequest) -> HttpResponse {
@@ -55,7 +94,7 @@ async fn live_performance(req: HttpRequest) -> HttpResponse {
     }
     #[cfg(windows)]
     {
-        match web::block(performance::sample).await {
+        match web::block(crate::maintenance::sample_resources).await {
             Ok(data) => HttpResponse::Ok()
                 .insert_header(("Cache-Control", "no-store"))
                 .json(ApiResponse::ok("已采集实时资源", data)),
@@ -82,24 +121,10 @@ async fn monitor(req: HttpRequest) -> HttpResponse {
     // Keep the guard alive if the client leaves while Windows is still collecting data.
     let task = actix_web::rt::spawn(async move {
         let _guard = guard;
-        let (status, mut response) = run_script(
-            "system/monitor.ps1",
-            vec![],
-            Some(Duration::from_secs(45)),
-            |_| {},
-        )
-        .await;
-        if let Some(data) = response.data.as_mut() {
-            if let Some(disks) = data.get_mut("disks").and_then(serde_json::Value::as_array_mut) {
-                let input = std::mem::take(disks);
-                *disks = web::block(move || storage_health::enrich_nvme(input)).await?;
-            }
-            data["sampled_at"] = serde_json::json!(time::OffsetDateTime::now_utc().unix_timestamp());
-        }
-        Ok::<_, actix_web::error::BlockingError>((status, response))
+        run_query(Query::HardwareMonitor).await
     });
     match task.await {
-        Ok(Ok((status, response))) => HttpResponse::build(status)
+        Ok((status, response)) => HttpResponse::build(status)
             .insert_header(("Cache-Control", "no-store"))
             .json(response),
         _ => HttpResponse::InternalServerError().json(ApiResponse::<()>::err("系统监测采集异常结束")),
@@ -107,7 +132,13 @@ async fn monitor(req: HttpRequest) -> HttpResponse {
 }
 
 pub fn configure(cfg: &mut web::ServiceConfig) {
-    cfg.service(get_status).service(network_power).service(monitor).service(live_performance);
+    cfg.service(get_status)
+        .service(network_power)
+        .service(disable_network_power)
+        .service(monitor)
+        .service(live_performance)
+        .service(query_configuration)
+        .service(change_configuration);
 }
 
 #[cfg(test)]
@@ -131,6 +162,38 @@ mod tests {
                 .to_request();
             let response = test::call_service(&app, request).await;
             assert_eq!(response.status(), StatusCode::FORBIDDEN, "{path}");
+        }
+    }
+
+    #[actix_web::test]
+    async fn system_controls_require_local_origin_and_reject_invalid_actions() {
+        let app = test::init_service(
+            App::new()
+                .app_data(web::Data::new(crate::ListeningPort(3000)))
+                .app_data(web::Data::new(tokio::sync::Mutex::new(())))
+                .configure(configure),
+        ).await;
+        for path in ["/system/firewall", "/system/automatic-updates", "/system/defender"] {
+            let remote = test::TestRequest::get()
+                .uri(path)
+                .insert_header(("Host", "127.0.0.1:3000"))
+                .insert_header(("Origin", "https://example.invalid"))
+                .to_request();
+            assert_eq!(test::call_service(&app, remote).await.status(), StatusCode::FORBIDDEN);
+            let invalid = test::TestRequest::put()
+                .uri(path)
+                .insert_header(("Host", "127.0.0.1:3000"))
+                .insert_header(("Origin", "http://127.0.0.1:3000"))
+                .set_json(serde_json::json!({"action":"disable"}))
+                .to_request();
+            assert_eq!(test::call_service(&app, invalid).await.status(), StatusCode::BAD_REQUEST);
+            let remote_put = test::TestRequest::put()
+                .uri(path)
+                .insert_header(("Host", "127.0.0.1:3000"))
+                .insert_header(("Origin", "https://example.invalid"))
+                .set_json(serde_json::json!({"action":"enable"}))
+                .to_request();
+            assert_eq!(test::call_service(&app, remote_put).await.status(), StatusCode::FORBIDDEN);
         }
     }
 }

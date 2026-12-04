@@ -1,4 +1,5 @@
 fn main() {
+    #[cfg(feature = "web")]
     for asset in ["app.js", "app.css"] {
         let path = format!("../frontend/dist/{asset}");
         println!("cargo:rerun-if-changed={path}");

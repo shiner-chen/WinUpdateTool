@@ -24,6 +24,7 @@
                         <Component Id="DiagnosticHardware" Guid="*"><File Source="$(var.Payload)\scripts\diagnostic\hardware.ps1" /></Component>
                         <Component Id="DiagnosticEvents" Guid="*"><File Source="$(var.Payload)\scripts\diagnostic\events.ps1" /></Component>
                         <Component Id="DiagnosticChanges" Guid="*"><File Source="$(var.Payload)\scripts\diagnostic\changes.ps1" /></Component>
+                        <Component Id="SetSmallDump" Guid="*"><File Source="$(var.Payload)\scripts\diagnostic\set-small-dump.ps1" /></Component>
                         <Component Id="DiagnosticDumps" Guid="*"><File Source="$(var.Payload)\scripts\diagnostic\dump-inventory.ps1" /></Component>
                     </Directory>
                     <Directory Id="DriverScripts" Name="driver">
@@ -38,6 +39,7 @@
                         <Component Id="OnlinePatch" Guid="*"><File Source="$(var.Payload)\scripts\patch\online-patch.ps1" /></Component>
                         <Component Id="OfflinePatch" Guid="*"><File Source="$(var.Payload)\scripts\patch\offline-patch.ps1" /></Component>
                         <Component Id="QueryAvailablePatches" Guid="*"><File Source="$(var.Payload)\scripts\patch\query-available.ps1" /></Component>
+                        <Component Id="BackupPatchCache" Guid="*"><File Source="$(var.Payload)\scripts\patch\backup-cache.ps1" /></Component>
                         <Component Id="QueryInstalledPatches" Guid="*"><File Source="$(var.Payload)\scripts\patch\query-installed.ps1" /></Component>
                         <Component Id="PatchIdentity" Guid="*"><File Source="$(var.Payload)\scripts\patch\patch-identity.ps1" /></Component>
                     </Directory>
@@ -74,6 +76,7 @@
                     </Directory>
                     <Directory Id="SystemScripts" Name="system">
                         <Component Id="SystemMonitor" Guid="*"><File Source="$(var.Payload)\scripts\system\monitor.ps1" /></Component>
+                        <Component Id="SystemConfiguration" Guid="*"><File Source="$(var.Payload)\scripts\system\configuration.ps1" /></Component>
                         <Component Id="NetworkPowerStatus" Guid="*"><File Source="$(var.Payload)\scripts\system\network-power.ps1" /></Component>
                     </Directory>
                     <Directory Id="RegistryPol" Name="registry-pol">
@@ -105,9 +108,11 @@
             <ComponentRef Id="DiagnosticHardware" />
             <ComponentRef Id="SystemMonitor" />
             <ComponentRef Id="NetworkPowerStatus" />
+            <ComponentRef Id="SystemConfiguration" />
             <ComponentRef Id="DiagnosticEvents" />
             <ComponentRef Id="DiagnosticChanges" />
             <ComponentRef Id="DiagnosticDumps" />
+            <ComponentRef Id="SetSmallDump" />
             <ComponentRef Id="DriverInventory" />
             <ComponentRef Id="DriverExport" />
             <ComponentRef Id="DriverInstall" />
@@ -116,6 +121,7 @@
             <ComponentRef Id="OfflinePatch" />
             <ComponentRef Id="QueryAvailablePatches" />
             <ComponentRef Id="QueryInstalledPatches" />
+            <ComponentRef Id="BackupPatchCache" />
             <ComponentRef Id="PatchIdentity" />
             <ComponentRef Id="Logger" />
             <ComponentRef Id="AdminCheck" />

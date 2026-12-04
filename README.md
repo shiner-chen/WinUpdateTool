@@ -1,342 +1,190 @@
-# 项目交付总结
+# ADLINK 工控机维护工具
 
-## 📦 已完成的交付物
+面向 Windows 工控机的维护工具，提供电源管理、系统补丁、驱动管理、系统监测、故障诊断和执行计划。前端使用 TypeScript、React 和 Vite，Rust 后端通过 Actix Web 提供本地界面与 API，并调用 Windows PowerShell 管理本机。桌面版使用 Tauri，可打包为 ARM64 或 x64 MSI。
 
-### 1. 需求和设计文档
-- ✅ **PRD-工控机维护工具.md** - 完整的产品需求文档
-- ✅ **API-设计文档.md** - 详细的 API 接口规范
-- ✅ **使用指南.md** - 开发和使用说明
+## 搭建 Windows 编译环境
 
-### 2. 前端 UI（完全解耦）
-- ✅ **web-ui.html** - 完整功能的 Web UI（带 API 集成）
-- ✅ **web-ui-v2.html** - 改进版：执行计划编辑使用 Tab 分类
+| 工具 | 安装要求 |
+| --- | --- |
+| Windows 10 或 11 | 使用 Windows PowerShell 5.1 执行下文命令 |
+| Git | 获取项目源码。[下载 Git for Windows](https://git-scm.com/download/win) |
+| Node.js 24 LTS | 按构建机架构安装。安装包随附 npm，下文使用 `npm.cmd`。[下载 Node.js](https://nodejs.org/en/download) |
+| Visual Studio Build Tools | 在 Visual Studio Installer 中选择「使用 C++ 的桌面开发」，并安装 Windows 10 或 11 SDK、目标架构对应的 MSVC 工具。使用 VS 2022 时选 v143。[下载 Build Tools](https://visualstudio.microsoft.com/downloads/) |
+| Rustup | 安装与构建机架构匹配的 Rust stable MSVC 工具链。[安装 Rust](https://rustup.rs/) |
+| Microsoft Edge WebView2 | 开发时运行 Tauri 桌面窗口使用系统已安装的 WebView2。打包所需的固定版运行时见下文。[下载 WebView2](https://developer.microsoft.com/microsoft-edge/webview2/#download-section) |
 
-**UI 特点：**
-- 纯前端，无后端依赖
-- 通过 HTTP REST API 与后端通信
-- 可独立开发和测试
-- 支持实时日志和进度推送（WebSocket）
+在 Visual Studio Installer 的「单个组件」中，按要生成的程序架构选择 C++ 工具。
 
-### 3. 后端服务
-- ✅ **mock_api_server.py** - Mock API 服务器（供前端开发使用）
+| 目标 Windows | 安装的 MSVC 组件 | Rust 目标 |
+| --- | --- | --- |
+| ARM64 | MSVC C++ ARM64 生成工具 | `aarch64-pc-windows-msvc` |
+| x64 | MSVC C++ x64/x86 生成工具 | `x86_64-pc-windows-msvc` |
 
-**Mock 服务器功能：**
-- 模拟所有 REST API 接口
-- 返回真实的数据格式
-- 支持 CORS 跨域
-- 便于前端独立开发
+ARM64 Windows 可以编译 x64 版。同时构建两个架构时，安装两套 MSVC 目标组件和 Windows SDK。Rustup 的宿主工具链按**构建机**架构选择，`rustup target add` 按**产物**架构添加目标标准库。
 
-### 4. CLI 工具
-- ✅ **maintenance_cli.py** - 命令行客户端
-
-**CLI 功能：**
-- 查询系统状态
-- 执行优化任务
-- 管理驱动和电源
-- 支持配置文件批量执行
-- 适用于工厂自动化
-
-### 5. 示例配置
-- ✅ **factory_plan.json** - 工厂批处理配置示例
-
----
-
-## 🎯 核心设计原则
-
-### UI 与逻辑完全解耦
-
-```
-前端层（可替换）      后端服务（独立）      脚本层
-┌─────────────┐      ┌─────────────┐      ┌─────────────┐
-│  Web UI     │      │             │      │             │
-│  Desktop    │─────▶│  Rust HTTP  │─────▶│ PowerShell  │
-│  CLI        │ API  │  Server     │      │  Bash       │
-└─────────────┘      └─────────────┘      └─────────────┘
-```
-
-**好处：**
-1. 前端和后端可独立开发
-2. UI 可替换（Web / Desktop / CLI）
-3. 易于测试和维护
-4. 支持多种部署模式
-
----
-
-## 🚀 快速开始
-
-### 方式一：前端开发（推荐）
-
-```bash
-# 1. 启动 Mock API
-cd backend
-python3 mock_api_server.py
-
-# 2. 在浏览器打开 UI
-open frontend/web-ui-v2.html
-```
-
-### 方式二：Python CLI（开发测试）
-
-Python 和 requests 仅用于运行此开发客户端。Windows 发行版通过 Rust EXE 启动 Web 界面，PowerShell 脚本随程序交付。
-
-```bash
-# 安装依赖
-pip install requests
-
-# 查询状态
-python3 cli/maintenance_cli.py status
-
-# 执行优化
-python3 cli/maintenance_cli.py optimize
-```
-
-### 方式三：编译 Windows Rust 后端
-
-构建机需要 Node.js 24 LTS、Rust stable（MSVC）、Visual Studio 2022 Build Tools 和 Windows SDK。请先按「故障诊断」一节生成前端资源。按目标架构安装 MSVC v143 C++ 组件。若要在 ARM64 Windows 上同时构建 x64 版，需要 ARM64 和 x64/x86 两个组件。
-
-从仓库根目录进入 `backend`。以下命令会为当前 Rust 工具链准备两个目标，并将发布版写入各架构的 `backend/target/<目标>/release/`。
+安装后打开新的 Windows PowerShell，从仓库根目录执行以下命令。两条 `rustup toolchain install` 按当前 Windows 架构选一条。若之前使用过 GNU 工具链，进入 `backend` 后通过 `rustup show` 确认当前使用的是 `stable-…-pc-windows-msvc`。
 
 ```powershell
 cd backend
+# ARM64 Windows
+rustup toolchain install stable-aarch64-pc-windows-msvc --profile minimal
+# x64 Windows
+rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal
+# 只构建一种架构时，可仅添加对应目标
 rustup target add aarch64-pc-windows-msvc x86_64-pc-windows-msvc
-cargo test --locked
-cargo build --release --locked --target aarch64-pc-windows-msvc
-cargo build --release --locked --target x86_64-pc-windows-msvc
+rustup show
+rustc -Vv
+cargo -V
+node -v
+npm.cmd -v
+cd ..
 ```
 
-在开发机上用 `cargo run --locked` 启动后端，在浏览器打开 `http://127.0.0.1:3000/` 使用内嵌的电源管理页面。页面会显示实时 PowerShell 日志并在操作后刷新本机状态。用 `curl.exe http://127.0.0.1:3000/api/v1/system/status` 查询实际状态。Cargo 将构建中间文件放在本地缓存中，以兼容 macOS 共享目录。
+## 编译前端
 
-部署时，将目标架构的 `adlink-maintenance-tool.exe` 和仓库根目录下的 `scripts/` 放在同一目录。后端静态链接 MSVC CRT，运行时使用 Windows 自带的系统 DLL 和 Windows PowerShell 5.1。修改电源设置需要管理员权限。
+从仓库根目录执行。Vite 会生成 `frontend/dist/app.js` 和 `frontend/dist/app.css`，Rust 编译时会将它们嵌入 EXE。修改前端后，重新运行 `npm.cmd run build`，再重新编译或启动后端。
 
-
-### 系统补丁
-
-在桌面程序左侧打开「系统补丁」。可查询 Windows Update 的可用补丁、勾选在线安装，或查看 Windows 已安装的系统修补程序。离线安装默认读取 C:\WindowsPatches。可编辑路径，或点击「浏览…」选择包含 MSU 或 CAB 文件的 Windows 本地目录。安装需要管理员权限，完成后按页面提示安排重启。
-
-
-### 驱动管理
-
-进入「驱动管理」，选择机型和 Windows 版本，点击「查询官网目录」。在 Parallels 等无法自动识别机型的环境中，可以手动选择 IMB-C47。选中单个驱动包，输入 ADLINK 账户信息并点击「登录并下载」，页面会显示下载进度及保存路径。默认保存到 %LOCALAPPDATA%\ADLINK Maintenance Tool\Drivers。
-
-「安装离线驱动包」可直接选择下载保存目录，逐个处理目录中的 ZIP、MSI 和 EXE。留空时使用默认下载目录。恢复驱动备份或处理已解压的 INF 目录时使用「导入驱动」。备份、导入及安装需要以管理员身份运行，页面会逐项显示结果和重启提示。驱动包需与目标设备及 Windows 架构匹配。
-
-### 故障诊断
-
-首次在开发机运行时，使用 Node.js 24 LTS 构建 React 诊断页面。
-
-~~~powershell
+```powershell
 cd frontend
 npm.cmd ci
 npm.cmd run build
-cd ..\backend
-cargo run --locked --features desktop
-~~~
+cd ..
+```
 
-在「故障诊断」选择最近 7、30 或 90 天后扫描。按类别或趋势中的日期筛选记录，并展开查看事件详情和故障前的补丁、驱动变更。导出时指定本地目录，生成包含离线 HTML 与 JSON 的 ZIP。需要转储时可逐项勾选。日志覆盖有限或无法读取时，界面会列出对应来源。
+## 从源码运行
 
-### Windows 桌面安装包
+在 `backend` 目录执行以下命令。安装 MSI 前可以用这些方式验证功能。
 
-[v0.1.0 快速手册](docs/v0.1.0-快速手册.md) · [已知问题](docs/v0.1.0-已知问题.md)
+| 模式 | 启动命令 | 如何访问 |
+| --- | --- | --- |
+| Tauri 桌面 | `cargo run --locked --features desktop` | 启动后自动打开桌面窗口 |
+| 浏览器 | `cargo run --locked` | 打开 `http://127.0.0.1:3000/` |
 
-按 Windows 的处理器架构从 `dist/` 选择 ARM64 或 x64 MSI。安装后，从开始菜单打开 **ADLINK Maintenance Tool**，应用会启动自己的 Tauri 窗口。修改电源设置时，使用开始菜单的 **以管理员身份运行**。PowerShell 日志位于 `%LOCALAPPDATA%\ADLINK Maintenance Tool\Logs`。
-
-MSI 已包含同架构的固定版 Microsoft WebView2。可以离线安装，目标机无需另装 WebView2、Python 或 Visual C++ 运行库。
-
-在 Windows 构建机上，用 WiX 5 和已解压的微软固定版 WebView2 运行以下命令。将 ARM64 和 x64 运行时解压至 `-WebView2Root` 下各自的 `arm64` 和 `x64` 目录，两个目录的根都应直接包含 `msedgewebview2.exe`。发布时更新随包交付的固定版运行时。
+浏览器模式可用以下只读命令确认后端能查询本机电源状态。
 
 ```powershell
-.\installer\build-msi.ps1 -Wix 'C:\Tools\wix.exe' -WebView2Root 'C:\Build\WebView2'
+curl.exe http://127.0.0.1:3000/api/v1/system/status
 ```
 
-在 `backend` 中运行 `cargo run --locked --features desktop` 可以启动开发用桌面窗口。开发机可以使用系统安装的 WebView2，也可以在 EXE 同目录放入固定版运行时的 `WebView2` 文件夹。
+安装补丁或驱动、备份或导入驱动、修改电源设置时，请从以管理员身份启动的 Windows PowerShell 运行程序。若使用自定义构建输出目录时遇到「脚本不存在」，可在 `backend` 中指定仓库的脚本目录，再启动程序。
 
----
-
-## 🎨 UI 设计亮点
-
-### 执行计划编辑 - Tab 分类
-
-在 `web-ui-v2.html` 的"高级配置"页面：
-
-**Tab 分类：**
-- 💾 驱动管理（3 个任务）
-- 🔄 系统补丁（3 个任务）
-- ⚡ 电源管理（5 个任务）
-- ⚙️ 系统配置（4 个任务）
-- 🔍 故障诊断（4 个任务）
-
-**交互特点：**
-- 点击 Tab 切换分类
-- 每个分类独立勾选任务
-- 带淡入动画效果
-- 响应式布局
-
-**功能按钮：**
-- 保存计划
-- 导出配置（JSON）
-- 导入配置
-- 恢复默认
-
----
-
-## 📡 API 通信示例
-
-### JavaScript 调用
-
-```javascript
-// 创建 API 客户端
-const api = new MaintenanceAPI('http://localhost:3000/api/v1');
-
-// 执行优化
-const result = await api.executeTask('default');
-
-// 订阅进度
-api.subscribeTask(result.data.task_id, {
-  onLog: (log) => console.log(log.message),
-  onProgress: (progress) => console.log(progress.percent + '%')
-});
+```powershell
+$env:SCRIPTS_DIR = (Resolve-Path -LiteralPath ..\scripts).Path
+cargo run --locked --features desktop
 ```
 
-### CLI 调用
+## 编译 Release EXE
 
-```bash
-# 查询状态
-curl http://localhost:3000/api/v1/system/status
+先完成前端构建，再从仓库根目录进入 `backend`。按发布架构执行对应的构建命令。
 
-# 执行优化
-curl -X POST http://localhost:3000/api/v1/tasks/execute \
-  -H "Content-Type: application/json" \
-  -d '{"plan_name": "default"}'
+```powershell
+cd backend
+cargo build --release --locked --features desktop --target aarch64-pc-windows-msvc
+cargo build --release --locked --features desktop --target x86_64-pc-windows-msvc
 ```
 
----
+默认可在 `backend/target/<Rust 目标>/release/adlink-maintenance-tool.exe` 找到 EXE。两种 MSVC 目标均静态链接 Visual C++ CRT。若直接分发 EXE，将项目根目录下的 `scripts/` 和 `支持产品.psd1` 与 EXE 放在同一目录。桌面窗口可使用系统 WebView2，也可将同架构的固定版运行时放到 EXE 同目录的 `WebView2/`，使 `WebView2/msedgewebview2.exe` 位于该目录根层。
 
-## 🏭 工厂批处理模式
+### 运行测试
 
-### 配置文件
+生成前端产物后，从仓库根目录执行。Rust 测试使用当前构建机的目标架构。
 
-`examples/factory_plan.json`：
-```json
-{
-  "plan_name": "工厂批量部署",
-  "tasks": [
-    "driver_update",
-    "disable_usb_power_save",
-    "set_high_performance"
-  ]
-}
+```powershell
+cd frontend
+npm.cmd test
+cd ..\backend
+cargo test --locked --features desktop
+cd ..
 ```
 
-### 批处理脚本
+## 编译和试用原生 CLI
 
-```bash
-# 启动后端服务
-./backend/maintenance_service &
+只读预览版 `adlinkctl` 可在 Windows 命令提示符和 PowerShell 中运行。编译需要上文的 Rust MSVC、C++ 生成工具和 Windows SDK。CLI 单独构建和运行，可直接调用随程序提供的 PowerShell 脚本与 Windows API。
 
-# 执行配置
-./cli/maintenance_cli.py execute --config factory_plan.json --silent
+从仓库根目录执行。将 `aarch64-pc-windows-msvc` 换成 `x86_64-pc-windows-msvc` 可编译 x64 版。
 
-# 保存日志
-cp /var/log/adlink-maintenance/*.log /mnt/logs/
+```powershell
+cd backend
+cargo build --release --locked --no-default-features --features cli --bin adlinkctl --target aarch64-pc-windows-msvc
+$cli = '.\target\aarch64-pc-windows-msvc\release\adlinkctl.exe'
+& $cli --help
+& $cli system info --json
+& $cli power status --json
+& $cli driver list --json
+& $cli patch list --installed --json
+& $cli monitor resources --watch 2s --json
 ```
 
----
+`task list --json` 查看任务清单和当前支持状态。`monitor hardware` 查询硬件健康，`patch list --available` 通过 Windows Update 查询可用补丁。连续监测按 Ctrl+C 停止。`--json` 将结果写到标准输出，带 `--watch` 时每行输出一个独立 JSON 对象。脚本进度写到标准错误。退出码 `0` 表示成功，`2` 表示参数错误，`3` 表示权限不足，`4` 表示平台尚未接入，`5` 表示执行失败。
 
-## 📂 项目结构
+从源码目录测试时，CLI 会查找项目的 `scripts/`。复制 EXE 到其他目录时，将 `scripts/` 与 EXE 放在同一目录。CLI 运行时使用 Windows PowerShell 5.1，不需要启动桌面应用或 HTTP 服务，也无需 Node.js、Python、WebView2 或 Visual C++ 运行库。
 
-```
-引望/
-├── docs/                           # 文档
-│   ├── PRD-工控机维护工具.md
-│   ├── API-设计文档.md
-│   └── 使用指南.md
-├── frontend/                       # 前端（纯前端，可独立运行）
-│   ├── web-ui.html                 # 完整功能版
-│   └── web-ui-v2.html             # 改进版（Tab 分类）
-├── backend/                        # 后端
-│   └── mock_api_server.py          # Mock API 服务器
-├── cli/                            # CLI 工具
-│   └── maintenance_cli.py
-├── examples/                       # 示例
-│   └── factory_plan.json
-└── WinUpdateTool.ps1               # 现有脚本
+## 构建 Windows MSI
+
+1. 安装 WiX Toolset 5，确认能从命令行调用 `wix.exe`。[WiX 5.0.2 下载](https://github.com/wixtoolset/wix/releases/tag/v5.0.2)
+2. 从微软下载要打包架构的 WebView2 Fixed Version CAB，解压到本地。将运行时文件放入 `-WebView2Root` 下的架构子目录。每个目录根层应直接包含 `msedgewebview2.exe`，并保留同一 CAB 中的其他文件。[WebView2 下载](https://developer.microsoft.com/microsoft-edge/webview2/#download-section)
+
+```text
+C:\Build\WebView2\
+├── arm64\
+│   └── msedgewebview2.exe
+└── x64\
+    └── msedgewebview2.exe
 ```
 
----
+从仓库根目录执行以下命令。将示例中的 WiX 路径和运行时目录改为实际位置。脚本会安装前端依赖、编译前端和 Tauri EXE，再将对应架构的 EXE、PowerShell 脚本、机型配置及 WebView2 打入 MSI。[打包脚本](installer/build-msi.ps1)
 
-## 🔧 技术栈
+```powershell
+.\installer\build-msi.ps1 -Architecture arm64,x64 `
+  -Wix 'C:\Tools\WiX\wix.exe' `
+  -WebView2Root 'C:\Build\WebView2' `
+  -OutputDirectory '.\dist'
+```
 
-| 层级 | 技术 | 说明 |
-|------|------|------|
-| **前端** | HTML/CSS/JS | 纯前端，无框架依赖 |
-| **后端** | Rust + Actix-web | 高性能 HTTP 服务器（待开发） |
-| **Mock** | Python | 供前端开发使用 |
-| **CLI** | Python | 跨平台命令行工具 |
-| **脚本** | PowerShell / Bash | 实际操作层 |
+只打包一个架构时，使用 `-Architecture arm64` 或 `-Architecture x64`，并准备相应运行时。WiX 已加入 `PATH` 时可省略 `-Wix`。npm 与 Cargo 所需依赖已缓存时，可加 `-Offline` 执行离线打包。
 
----
+输出文件为 `AdlinkMaintenanceTool_v<版本>_arm64.msi` 和 `AdlinkMaintenanceTool_v<版本>_x64.msi`，版本取自 `backend/Cargo.toml`。默认输出到 `dist/`，同名包会被覆盖。可用以下命令计算校验值。
 
-## 🎯 下一步工作
+```powershell
+Get-ChildItem -LiteralPath .\dist -Filter *.msi | Get-FileHash -Algorithm SHA256
+```
 
-### 阶段一：后端开发（Rust）
-- [ ] 实现 REST API 服务器
-- [ ] 实现 WebSocket 实时推送
-- [ ] 集成现有 PowerShell 脚本
-- [ ] 任务调度引擎
+Cargo 在本机缓存中保存编译中间文件，打包脚本在 Windows 临时目录暂存 EXE 和 MSI。磁盘空间有限时，打包前检查 Windows 系统盘和输出盘的可用空间。在 Parallels 中使用 macOS 共享目录时也要检查 macOS 的可用空间。[构建与临时文件清理](CLAUDE.md#构建与临时文件清理)
 
-### 阶段二：前端完善
-- [ ] 使用 Vue 3 / React 重构（可选）
-- [ ] 添加更多交互反馈
-- [ ] 优化响应式布局
-- [ ] 添加暗色主题
+## 安装和使用
 
-### 阶段三：Tauri 桌面应用
-- [ ] 集成 Web UI 和 Rust 后端
-- [ ] 打包 Windows 安装程序
-- [ ] 添加自动更新功能
-- [ ] 系统托盘和通知
+按目标机 Windows 架构选择 MSI，安装后从开始菜单打开 **ADLINK Maintenance Tool**。MSI 随包交付固定版 WebView2，目标机可以离线安装，无需另装 Rust、Node.js、Python、Visual C++ 运行库或 WebView2。在线查询和下载补丁或驱动需要联网。维护操作需要提权时，从开始菜单选择「以管理员身份运行」。默认日志位于 `%LOCALAPPDATA%\ADLINK Maintenance Tool\Logs`。
 
-### 阶段四：测试和优化
-- [ ] 多机型兼容性测试
-- [ ] 性能优化
-- [ ] 错误处理完善
-- [ ] 用户手册编写
+- **系统补丁**可查询和勾选在线更新，也可安装本地 MSU 或 CAB。离线补丁默认读取 `C:\WindowsPatches`，可点击「浏览」选择其他目录。
+- **驱动管理**支持按机型和 Windows 版本查询官网目录，以及勾选驱动下载。下载默认保存到 `%LOCALAPPDATA%\ADLINK Maintenance Tool\Drivers`。「安装离线驱动包」可以选择下载目录批量安装，「导入驱动」适用于备份或已解压的 INF 目录。
+- **故障诊断**可扫描最近 7、30 或 90 天的记录，按类别或日期筛选，查看故障前的补丁及驱动变更，并导出包含离线 HTML 与 JSON 的 ZIP 诊断包。
 
----
+### 使用原有 PowerShell 脚本
 
-## 📊 预估工作量
+从仓库根目录可直接使用 `WinUpdateTool.cmd`。离线模式默认读取脚本同级的 `WinPatches/` 与 `Drivers/`。
 
-| 阶段 | 工作量 | 说明 |
-|------|--------|------|
-| 后端开发 | 4-6 周 | Rust + API + 脚本集成 |
-| 前端完善 | 2-3 周 | Vue 3 重构（可选） |
-| Tauri 打包 | 1-2 周 | 桌面应用集成 |
-| 测试优化 | 2-3 周 | 兼容性和性能测试 |
-| **总计** | **9-14 周** | 约 2-3.5 个月 |
+| 命令 | 功能 |
+| --- | --- |
+| `.\WinUpdateTool.cmd` | 执行全量优化 |
+| `.\WinUpdateTool.cmd -Patch` | 安装离线补丁 |
+| `.\WinUpdateTool.cmd -USB` | 优化 USB 和睡眠设置 |
+| `.\WinUpdateTool.cmd -Driver` | 安装离线驱动 |
+| `.\WinUpdateTool.cmd -Driver -Online` | 在线下载和安装驱动 |
+| `.\WinUpdateTool.cmd -Rollback` | 回退 USB 和睡眠设置 |
 
----
+通过 `-PatchPath` 或 `-DriverPath` 可指定其他本地包目录。[脚本使用说明](CLAUDE.md#使用方式)
 
-## ✅ 交付物清单
+## 项目结构
 
-- [x] 产品需求文档
-- [x] API 设计文档
-- [x] 使用指南
-- [x] Web UI 原型（2 个版本）
-- [x] Mock API 服务器
-- [x] CLI 工具
-- [x] 工厂批处理示例
-- [x] 项目结构和架构说明
+| 路径 | 内容 |
+| --- | --- |
+| `frontend/` | TypeScript、React 页面及前端构建配置 |
+| `backend/` | Rust 后端、Tauri 桌面入口及 Cargo 配置 |
+| `scripts/` | Windows PowerShell 维护脚本 |
+| `installer/` | WiX 安装包定义和打包脚本 |
+| `tests/` | PowerShell 测试 |
+| `docs/` | 产品、接口、使用及实现计划文档 |
 
----
+早期开发原型保留在 `frontend/web-ui*.html`、`backend/mock_api_server.py` 和 `cli/maintenance_cli.py`。Python 客户端与 Mock 服务仅用于原型开发。
 
-## 💡 关键决策
-
-1. **UI 与逻辑解耦**：前后端通过 HTTP API 通信，可独立开发
-2. **技术栈选型**：Tauri + Rust（轻量、跨平台）
-3. **Tab 分类**：执行计划按功能分类，提升可用性
-4. **Mock 服务器**：支持前端独立开发和测试
-5. **CLI 工具**：支持工厂批处理和自动化
-
----
-
-**项目已准备好进入开发阶段！** 🎉
+[产品需求](docs/PRD-工控机维护工具.md) · [API 设计](docs/API-设计文档.md) · [使用指南](docs/使用指南.md) · [实现计划](docs/实现计划.md)

@@ -3,8 +3,8 @@ use std::time::Duration;
 use actix_web::{get, post, web, HttpRequest, HttpResponse};
 use serde::{Deserialize, Deserializer, Serialize};
 
-use super::script::{is_local_request, run_script, run_script_request, MaintenanceLock};
-use crate::models::response::ApiResponse;
+use super::script::{is_local_request, run_query, run_script, run_script_request, MaintenanceLock};
+use crate::{maintenance::Query, models::response::ApiResponse, services::local_data::is_windows_drive_path};
 
 #[derive(Deserialize)]
 struct BackupRequest {
@@ -30,13 +30,7 @@ async fn list(req: HttpRequest) -> HttpResponse {
     if !is_local_request(&req) {
         return HttpResponse::Forbidden().finish();
     }
-    let (status, response) = run_script(
-        "driver/driver-list.ps1",
-        vec![],
-        Some(Duration::from_secs(120)),
-        |_| {},
-    )
-    .await;
+    let (status, response) = run_query(Query::DriverList).await;
     HttpResponse::build(status).json(response)
 }
 
@@ -137,16 +131,6 @@ async fn install_packages(
         args.extend(["-Source".into(), directory]);
     }
     run_script_request(req, lock, "driver/driver-install.ps1", args, None, None, None).await
-}
-
-fn is_windows_drive_path(path: &str) -> bool {
-    let bytes = path.as_bytes();
-    bytes.len() >= 3
-        && bytes[0].is_ascii_alphabetic()
-        && bytes[1] == b':'
-        && matches!(bytes[2], b'\\' | b'/')
-        && !path.contains('"')
-        && !path.chars().any(char::is_control)
 }
 
 #[derive(Deserialize)]

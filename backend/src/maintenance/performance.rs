@@ -30,7 +30,7 @@ use windows::{
 };
 
 #[derive(Clone, Serialize)]
-pub(super) struct Sample {
+pub struct Sample {
     sampled_at_ms: i64,
     warming_up: bool,
     cpu_pct: Option<f64>,
@@ -66,7 +66,7 @@ struct Sampler {
     previous: Option<(Instant, Option<Traffic>, Sample)>,
 }
 
-pub(super) fn sample() -> Sample {
+pub fn sample() -> Sample {
     static SAMPLER: LazyLock<Mutex<Sampler>> = LazyLock::new(|| {
         Mutex::new(Sampler {
             counters: None,

@@ -1,34 +1,40 @@
-use actix_web::{get, post, web, HttpRequest, HttpResponse};
+use actix_web::{get, post, put, web, HttpRequest, HttpResponse};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::script::{is_local_request, MaintenanceLock};
-use crate::{diagnostic::scans::{self, ScanStore}, models::response::ApiResponse};
+use super::script::{is_local_request, run_script_request, MaintenanceLock};
+use crate::{diagnostic::scans::{self, ScanStore}, maintenance::Query, models::response::ApiResponse};
 
 #[get("/diagnostic/overview")]
 async fn overview(req: HttpRequest) -> HttpResponse {
     if !is_local_request(&req) { return HttpResponse::Forbidden().finish(); }
-    let data = scans::collect("machine", "diagnostic/overview.ps1", vec![]).await;
+    let data = scans::collect_query("machine", Query::SystemInfo).await;
     HttpResponse::Ok().json(ApiResponse::ok("系统概况", data))
 }
 
 #[get("/diagnostic/hardware")]
 async fn hardware(req: HttpRequest) -> HttpResponse {
     if !is_local_request(&req) { return HttpResponse::Forbidden().finish(); }
-    let data = scans::collect("hardware", "diagnostic/hardware.ps1", vec![]).await;
+    let data = scans::collect_query("hardware", Query::HardwareInfo).await;
     HttpResponse::Ok().json(ApiResponse::ok("硬件概况", data))
 }
 
 #[get("/diagnostic/dump-type")]
 async fn dump_type(req: HttpRequest) -> HttpResponse {
     if !is_local_request(&req) { return HttpResponse::Forbidden().finish(); }
-    let mut data = scans::collect("dump", "diagnostic/dump-inventory.ps1", vec![]).await;
+    let mut data = scans::collect_query("dump", Query::DumpType).await;
     if let Some(entries) = data.get_mut("dumps").and_then(Value::as_array_mut) {
         for entry in entries {
             if let Some(fields) = entry.as_object_mut() { fields.remove("path"); }
         }
     }
     HttpResponse::Ok().json(ApiResponse::ok("转储概况", data))
+}
+
+#[put("/diagnostic/dump-type")]
+async fn set_small_dump(req: HttpRequest, lock: MaintenanceLock) -> HttpResponse {
+    run_script_request(req, lock, "diagnostic/set-small-dump.ps1", vec![],
+        Some(std::time::Duration::from_secs(30)), None, None).await
 }
 
 #[derive(Deserialize)]
@@ -107,5 +113,5 @@ async fn export(
 }
 
 pub fn configure(cfg: &mut web::ServiceConfig) {
-    cfg.service(overview).service(hardware).service(dump_type).service(scan).service(export);
+    cfg.service(overview).service(hardware).service(dump_type).service(set_small_dump).service(scan).service(export);
 }

@@ -2,14 +2,14 @@ use std::{
     collections::HashSet,
     fs::{self, OpenOptions},
     io::{self, Write},
-    path::{Path, PathBuf},
+    path::Path,
 };
 
 use actix_web::{get, put, web, HttpRequest, HttpResponse};
 use serde::{Deserialize, Serialize};
 
 use super::script::is_local_request;
-use crate::models::response::ApiResponse;
+use crate::{models::response::ApiResponse, services::local_data::data_path};
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -28,14 +28,6 @@ impl Plan {
     }
 }
 
-fn plan_path() -> io::Result<PathBuf> {
-    let directory = std::env::var_os("LOCALAPPDATA")
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from)
-        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "LOCALAPPDATA is unavailable"))?;
-    Ok(directory.join("ADLINK Maintenance Tool").join("execution-plan.json"))
-}
-
 fn read_plan(path: &Path) -> io::Result<Option<Plan>> {
     let bytes = match fs::read(path) {
         Ok(bytes) => bytes,
@@ -49,11 +41,11 @@ fn read_plan(path: &Path) -> io::Result<Option<Plan>> {
     Ok(Some(plan))
 }
 
-fn save_plan(path: &Path, plan: &Plan) -> io::Result<()> {
+pub(super) fn save_json(path: &Path, value: &impl Serialize) -> io::Result<()> {
     let directory = path.parent().ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "Missing plan directory"))?;
-    let bytes = serde_json::to_vec_pretty(plan)?;
+    let bytes = serde_json::to_vec_pretty(value)?;
     fs::create_dir_all(directory)?;
-    let temporary = directory.join(format!(".execution-plan-{}.tmp", uuid::Uuid::new_v4()));
+    let temporary = directory.join(format!(".maintenance-{}.tmp", uuid::Uuid::new_v4()));
     let mut file = OpenOptions::new().create_new(true).write(true).open(&temporary)?;
     let written = file.write_all(&bytes).and_then(|()| file.sync_all());
     drop(file);
@@ -69,7 +61,7 @@ async fn get_plan(req: HttpRequest) -> HttpResponse {
     if !is_local_request(&req) {
         return HttpResponse::Forbidden().finish();
     }
-    match web::block(|| read_plan(&plan_path()?)).await {
+    match web::block(|| read_plan(&data_path("execution-plan.json")?)).await {
         Ok(Ok(plan)) => HttpResponse::Ok()
             .insert_header(("Cache-Control", "no-store"))
             .json(ApiResponse::ok("已读取执行计划", serde_json::json!({ "plan": plan }))),
@@ -89,7 +81,7 @@ async fn put_plan(req: HttpRequest, body: web::Json<Plan>) -> HttpResponse {
     if !plan.valid() {
         return HttpResponse::BadRequest().json(ApiResponse::<()>::err("执行计划的任务列表无效"));
     }
-    match web::block(move || save_plan(&plan_path()?, &plan)).await {
+    match web::block(move || save_json(&data_path("execution-plan.json")?, &plan)).await {
         Ok(Ok(())) => HttpResponse::Ok().json(ApiResponse::ok("执行计划已保存", ())),
         error => {
             tracing::warn!(?error, "保存执行计划失败");
@@ -112,9 +104,9 @@ mod tests {
         let directory = std::env::temp_dir().join(format!("adlink-plan-test-{}", uuid::Uuid::new_v4()));
         let path = directory.join("execution-plan.json");
         assert!(read_plan(&path).unwrap().is_none());
-        save_plan(&path, &Plan { tasks: vec!["driver_backup".into()] }).unwrap();
+        save_json(&path, &Plan { tasks: vec!["driver_backup".into()] }).unwrap();
         assert_eq!(read_plan(&path).unwrap().unwrap().tasks, ["driver_backup"]);
-        save_plan(&path, &Plan { tasks: vec![] }).unwrap();
+        save_json(&path, &Plan { tasks: vec![] }).unwrap();
         assert!(read_plan(&path).unwrap().unwrap().tasks.is_empty());
         assert_eq!(std::fs::read_dir(&directory).unwrap().count(), 1);
         std::fs::remove_file(&path).unwrap();

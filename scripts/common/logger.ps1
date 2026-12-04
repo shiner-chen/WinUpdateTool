@@ -12,7 +12,7 @@ function Get-MaintenanceLogPath {
     param([Parameter(Mandatory=$true)][string]$Name)
 
     $root = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { [IO.Path]::GetTempPath() }
-    $logs = Join-Path $root 'ADLINK Maintenance Tool\Logs'
+    $logs = if ($env:ADLINK_MAINTENANCE_LOG_DIR) { $env:ADLINK_MAINTENANCE_LOG_DIR } else { Join-Path $root 'ADLINK Maintenance Tool\Logs' }
     return (Join-Path $logs $Name)
 }
 
@@ -52,7 +52,7 @@ function Write-Log {
     }
 
     # 写入文件
-    Add-Content -Path $LogFile -Value $logLine -Encoding UTF8
+    Add-Content -LiteralPath $LogFile -Value $logLine -Encoding UTF8
 
     # 控制台输出（带颜色）
     switch ($Level) {

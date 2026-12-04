@@ -83,3 +83,23 @@ export async function readOperation<T>(response: Response, onLog: (message: stri
     if (!result) throw new Error('连接中断，未收到操作结果。请刷新状态确认当前设置。');
     return result;
 }
+
+export async function sendJson<T>(path: string, method: 'PUT' | 'POST', data: unknown): Promise<T> {
+    const response = await fetch('/api/v1/' + path, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+    });
+    const result = await response.json() as ApiResponse<T>;
+    if (!response.ok || !result.success) throw new Error(result.message || '保存失败');
+    return result.data;
+}
+
+export function downloadText(filename: string, text: string, type: string) {
+    const url = URL.createObjectURL(new Blob([text], { type }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}

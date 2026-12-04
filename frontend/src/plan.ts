@@ -1,4 +1,4 @@
-import { element, errorMessage, queryStatus } from './shared.ts';
+import { downloadText, element, errorMessage, queryStatus } from './shared.ts';
 import type { ApiResponse } from './shared.ts';
 import { setOptimizationPlan, taskUnavailable } from './optimization.ts';
 
@@ -7,16 +7,16 @@ type Plan = { tasks: string[] };
 const choices = [...document.querySelectorAll<HTMLInputElement>('#config [data-plan-task]')];
 const dashboard = element('dashboard-plan-list');
 const status = element('plan-save-status');
+const fileInput = element<HTMLInputElement>('plan-file');
 const saveButton = document.querySelector<HTMLButtonElement>('[data-action="plan-save"]');
 
-for (const choice of choices) {
-    const reason = taskUnavailable(choice.dataset.planTask ?? '');
-    const info = choice.closest('.task-item')?.querySelector('.task-info');
-    if (!reason || !info) continue;
-    const note = document.createElement('p');
-    note.textContent = reason;
-    info.append(note);
+function updateChoiceAvailability() {
+    for (const choice of choices) {
+        choice.disabled = !choice.checked && Boolean(taskUnavailable(choice.dataset.planTask ?? ''));
+    }
 }
+
+for (const choice of choices) choice.addEventListener('change', updateChoiceAvailability);
 
 function renderPlan(tasks: readonly string[], loaded = true) {
     const selected = new Set(tasks);
@@ -38,7 +38,13 @@ function renderPlan(tasks: readonly string[], loaded = true) {
             entries.push({ id, name });
             checkbox.setAttribute('aria-label', name);
             const info = row.querySelector('.task-info');
-            if (info) item.append(checkbox, info.cloneNode(true));
+            if (info) {
+                const copy = info.cloneNode(true) as HTMLElement;
+                const heading = copy.querySelector('h4');
+                if (heading) heading.textContent = name;
+                copy.querySelector('a')?.remove();
+                item.append(checkbox, copy);
+            }
             return item;
         });
 
@@ -71,7 +77,7 @@ export async function loadPlan() {
     } catch (error) {
         status.textContent = '读取执行计划失败。' + errorMessage(error);
     } finally {
-        for (const choice of choices) choice.disabled = false;
+        updateChoiceAvailability();
         if (saveButton) saveButton.disabled = false;
     }
 }
@@ -97,3 +103,34 @@ export async function savePlan() {
         saveButton.disabled = false;
     }
 }
+
+export function exportPlan() {
+    if (saveButton?.disabled) return;
+    downloadText('adlink-execution-plan.json', JSON.stringify({ tasks: selectedTasks() }, null, 2) + '\n', 'application/json');
+    status.textContent = '已导出编辑器中的计划。';
+}
+
+export function importPlan() {
+    if (!saveButton?.disabled) fileInput.click();
+}
+
+fileInput.addEventListener('change', async () => {
+    const file = fileInput.files?.[0];
+    fileInput.value = '';
+    if (!file || saveButton?.disabled) return;
+    try {
+        if (file.size > 32_768) throw new Error('计划文件过大');
+        const plan = JSON.parse((await file.text()).replace(/^\uFEFF/, '')) as Partial<Plan> | null;
+        const known = new Set(choices.map(choice => choice.dataset.planTask));
+        if (!plan || !Array.isArray(plan.tasks) || new Set(plan.tasks).size !== plan.tasks.length ||
+            plan.tasks.some(id => typeof id !== 'string' || !known.has(id))) {
+            throw new Error('任务列表无效，或包含未知或重复的任务');
+        }
+        if (saveButton?.disabled) return;
+        for (const choice of choices) choice.checked = plan.tasks.includes(choice.dataset.planTask ?? '');
+        updateChoiceAvailability();
+        status.textContent = '已载入 ' + plan.tasks.length + ' 项。点击「保存计划」后生效。';
+    } catch (error) {
+        status.textContent = '导入失败。' + errorMessage(error);
+    }
+});

@@ -5,8 +5,8 @@ use serde::Deserialize;
 use serde_json::Value;
 use tokio::sync::broadcast;
 
-use crate::api::script::{is_local_request, run_script, run_script_request, MaintenanceLock};
-use crate::models::response::ApiResponse;
+use crate::api::script::{is_local_request, run_query, run_script_request, MaintenanceLock};
+use crate::{maintenance::Query, models::response::ApiResponse};
 
 pub type PatchEvents = broadcast::Sender<Value>;
 const SEARCH_TIMEOUT: Duration = Duration::from_secs(600);
@@ -96,20 +96,35 @@ fn valid_kb(item: &str) -> bool {
     })
 }
 
+#[derive(Deserialize)]
+struct BackupRequest {
+    directory: String,
+}
+
+#[post("/patches/backup")]
+async fn backup(req: HttpRequest, body: web::Json<BackupRequest>, lock: MaintenanceLock) -> HttpResponse {
+    let directory = body.into_inner().directory;
+    if !crate::services::local_data::is_windows_drive_path(&directory) {
+        return HttpResponse::BadRequest().json(ApiResponse::<()>::err("请输入有效的本地补丁目录"));
+    }
+    run_script_request(req, lock, "patch/backup-cache.ps1", vec!["-Directory".into(), directory],
+        Some(SEARCH_TIMEOUT), None, None).await
+}
+
 #[get("/patches/available")]
 async fn available(req: HttpRequest) -> HttpResponse {
     if !is_local_request(&req) { return HttpResponse::Forbidden().finish(); }
-    query("patch/query-available.ps1").await
+    query(Query::AvailablePatches).await
 }
 
 #[get("/patches/installed")]
 async fn installed(req: HttpRequest) -> HttpResponse {
     if !is_local_request(&req) { return HttpResponse::Forbidden().finish(); }
-    query("patch/query-installed.ps1").await
+    query(Query::InstalledPatches).await
 }
 
-async fn query(script: &'static str) -> HttpResponse {
-    let (status, response) = run_script(script, vec![], Some(SEARCH_TIMEOUT), |_| {}).await;
+async fn query(query: Query) -> HttpResponse {
+    let (status, response) = run_query(query).await;
     HttpResponse::build(status).json(response)
 }
 
@@ -211,7 +226,7 @@ async fn browse_directory(req: HttpRequest, body: web::Json<BrowseDirectoryReque
 pub fn configure(cfg: &mut web::ServiceConfig) {
     #[cfg(windows)]
     cfg.service(browse_directory);
-    cfg.service(available).service(installed).service(install).service(progress);
+    cfg.service(available).service(installed).service(install).service(backup).service(progress);
 }
 
 #[cfg(test)]

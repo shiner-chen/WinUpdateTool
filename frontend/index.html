@@ -96,8 +96,15 @@
         }
 
         .nav-icon {
+            flex: 0 0 20px;
+            width: 20px;
+            height: 20px;
             margin-right: 12px;
-            font-size: 18px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.75;
+            stroke-linecap: round;
+            stroke-linejoin: round;
         }
 
         /* 主内容区 */
@@ -115,6 +122,8 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+            flex-wrap: wrap;
+            gap: 8px 24px;
         }
 
         .header h2 {
@@ -124,15 +133,22 @@
 
         .system-info {
             display: flex;
-            gap: 24px;
+            flex-wrap: wrap;
+            gap: 6px 24px;
             font-size: 13px;
             color: var(--text-secondary);
         }
 
-        .system-info span {
+        .system-info > span {
             display: flex;
-            align-items: center;
+            align-items: baseline;
             gap: 6px;
+            overflow-wrap: anywhere;
+        }
+
+        .system-info time {
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
         }
 
         .content {
@@ -603,6 +619,58 @@
             font-weight: 600;
         }
 
+        .content:has(#functions.active) { position: relative; overflow: hidden; }
+        #functions.active {
+            display: grid;
+            position: absolute;
+            inset: 16px 24px 24px;
+            grid-template-rows: minmax(0, 1fr) auto;
+            gap: 12px;
+        }
+
+        .task-workspace { overflow-y: auto; padding: 2px 3px 6px; }
+        .task-workspace .card:first-child .patch-status { margin-top: 0; }
+        .task-option label { cursor: pointer; }
+        .task-option:has(input:checked) { background: #eaf3fe; }
+        .task-option:has(input:disabled) label { cursor: default; }
+        .task-option .task-info a { color: var(--primary-hover); font-size: 13px; }
+        .task-option .task-info p + p { margin-top: 4px; }
+        .task-runbar {
+            position: relative;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px 12px;
+            padding: 12px 16px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--bg-card);
+            box-shadow: var(--shadow);
+        }
+        .task-runbar summary { cursor: pointer; color: var(--primary-hover); }
+        .task-runbar ul {
+            position: absolute;
+            z-index: 2;
+            bottom: calc(100% + 6px);
+            left: 0;
+            width: max-content;
+            max-width: 100%;
+            max-height: 220px;
+            overflow-y: auto;
+            padding: 12px 14px 12px 34px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--bg-card);
+            box-shadow: var(--shadow);
+        }
+        .task-runbar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+        .task-runbar button:disabled { opacity: 0.55; cursor: default; }
+
+        .history-controls { flex-wrap: wrap; align-items: end; }
+        #history-list details + details { margin-top: 10px; }
+        #history-list summary { cursor: pointer; }
+        #history-list .log-container { margin-top: 6px; white-space: pre-wrap; }
         /* 配置编辑器 */
         .config-editor {
             display: grid;
@@ -708,6 +776,9 @@
                 border-bottom: 1px solid var(--border);
             }
 
+            .nav { display: flex; overflow-x: auto; padding: 4px 0; }
+            .nav-item { flex: none; }
+            #functions.active { inset: 8px 12px 12px; }
             .category-grid {
                 grid-template-columns: 1fr;
             }
@@ -730,35 +801,60 @@
             </div>
             <nav class="nav">
                 <a class="nav-item active" data-page="dashboard">
-                    <span class="nav-icon">🏠</span>
+                    <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <rect x="3" y="3" width="7" height="9" rx="1.25"/>
+                        <rect x="14" y="3" width="7" height="5" rx="1.25"/>
+                        <rect x="14" y="12" width="7" height="9" rx="1.25"/>
+                        <rect x="3" y="16" width="7" height="5" rx="1.25"/>
+                    </svg>
                     <span>仪表盘</span>
                 </a>
                 <a class="nav-item" data-page="functions">
-                    <span class="nav-icon">⚙️</span>
-                    <span>功能分区</span>
+                    <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="m3 6 2 2 3-3m-5 8 2 2 3-3m4-5h9m-9 7h9m-9 6h9"/>
+                        <rect x="3" y="18" width="4" height="4" rx=".75"/>
+                    </svg>
+                    <span>自选任务</span>
                 </a>
                 <a class="nav-item" data-page="driver">
-                    <span class="nav-icon">💾</span>
+                    <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <rect x="3" y="3" width="18" height="18" rx="2"/>
+                        <circle cx="8" cy="8" r="1.5"/>
+                        <circle cx="16" cy="16" r="1.5"/>
+                        <path d="M9.5 8H13l4-5M14.5 16H11l-4 5M3 13h4m10-2h4"/>
+                    </svg>
                     <span>驱动管理</span>
                 </a>
                 <a class="nav-item" data-page="patches">
-                    <span class="nav-icon">🔄</span>
+                    <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="M20.5 9a8.8 8.8 0 0 0-14.8-4L3 8m0-5v5h5m-4.5 7a8.8 8.8 0 0 0 14.8 4l2.7-3m0 5v-5h-5"/>
+                    </svg>
                     <span>系统补丁</span>
                 </a>
                 <a class="nav-item" data-page="power">
-                    <span class="nav-icon">⚡</span>
+                    <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="m13 2-9 12h7l-1 8 10-12h-7l1-8z"/>
+                    </svg>
                     <span>电源管理</span>
                 </a>
                 <a class="nav-item" data-page="monitor" href="#monitor">
-                    <span class="nav-icon" aria-hidden="true">📈</span>
+                    <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="M2 12h5l3-7 4 14 3-7h5"/>
+                    </svg>
                     <span>系统监测</span>
                 </a>
                 <a class="nav-item" data-page="diagnostic">
-                    <span class="nav-icon">🔍</span>
+                    <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H5a2 2 0 0 1-2-2v-3m11-2 2.5 2.5"/>
+                        <circle cx="11.5" cy="11.5" r="3.5"/>
+                    </svg>
                     <span>故障诊断</span>
                 </a>
                 <a class="nav-item" data-page="config">
-                    <span class="nav-icon">🔧</span>
+                    <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="m10 3-.5 2.5-1.5.9-2.4-.8-2 3.4 1.9 1.7v1.8l-1.9 1.7 2 3.4 2.4-.8 1.5.9.5 2.5h4l.5-2.5 1.5-.9 2.4.8 2-3.4-1.9-1.7v-1.8l1.9-1.7-2-3.4-2.4.8-1.5-.9L14 3z"/>
+                        <circle cx="12" cy="11.6" r="3"/>
+                    </svg>
                     <span>高级配置</span>
                 </a>
             </nav>
@@ -767,11 +863,11 @@
         <!-- 主内容区 -->
         <div class="main">
             <div class="header">
-                <h2 id="page-title">仪表盘</h2>
-                <div class="system-info">
-                    <span>🖥️ IMB-C47</span>
-                    <span>💻 Windows 11 Pro</span>
-                    <span>🕐 2026-12-01 10:30</span>
+                <h2 id="page-title" tabindex="-1">仪表盘</h2>
+                <div class="system-info" aria-label="本机信息">
+                    <span><span aria-hidden="true">🖥️</span><span id="header-model" title="设备型号">正在读取型号…</span></span>
+                    <span><span aria-hidden="true">💻</span><span id="header-windows" title="系统版本">正在读取系统版本…</span></span>
+                    <span><span aria-hidden="true">🕐</span><time id="header-clock" title="本机时间">—</time></span>
                 </div>
             </div>
 
@@ -857,126 +953,25 @@
                     </div>
                 </div>
 
-                <!-- 功能分区页面 -->
                 <div class="page" id="functions">
-                    <div class="category-grid">
-                        <div class="category-card">
-                            <div class="category-header">
-                                <div class="category-icon">💾</div>
-                                <h3>驱动管理</h3>
-                            </div>
-                            <div class="task-list">
-                                <div class="task-item">
-                                    <input type="checkbox" class="task-checkbox" id="task-driver-update" data-function-task="driver_update">
-                                    <div class="task-info">
-                                        <h4>驱动更新</h4>
-                                        <p>请在「驱动管理」中选择并下载驱动包</p>
-                                    </div>
-                                </div>
-                                <div class="task-item">
-                                    <input type="checkbox" class="task-checkbox" id="task-driver-backup" data-function-task="driver_backup">
-                                    <div class="task-info">
-                                        <h4>驱动备份</h4>
-                                        <p>备份全部第三方驱动到「驱动管理」中设置的目录</p>
-                                    </div>
-                                </div>
-                                <div class="task-item">
-                                    <input type="checkbox" class="task-checkbox" id="task-driver-info" data-function-task="driver_inventory">
-                                    <div class="task-info">
-                                        <h4>查询驱动信息</h4>
-                                        <p>显示已安装驱动</p>
-                                    </div>
-                                </div>
-                            </div>
+                    <div class="task-workspace">
+                        <div class="card">
+                            <p class="patch-status">勾选本次要执行的任务，默认计划单独保存。</p>
+                            <div id="function-task-catalog"></div>
                         </div>
-
-                        <div class="category-card">
-                            <div class="category-header">
-                                <div class="category-icon">🔄</div>
-                                <h3>系统补丁</h3>
-                            </div>
-                            <div class="task-list">
-                                <div class="task-item">
-                                    <input type="checkbox" class="task-checkbox" id="task-patch-install" data-function-task="patch_install">
-                                    <div class="task-info">
-                                        <h4>安装补丁</h4>
-                                        <p>下载并安装可用更新，安装时会接受更新的许可条款</p>
-                                    </div>
-                                </div>
-                                <div class="task-item">
-                                    <input type="checkbox" class="task-checkbox" id="task-patch-query" data-function-task="patch_installed">
-                                    <div class="task-info">
-                                        <h4>查询已安装补丁</h4>
-                                        <p>显示补丁列表</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="category-card">
-                            <div class="category-header">
-                                <div class="category-icon">⚡</div>
-                                <h3>电源管理</h3>
-                            </div>
-                            <div class="task-list">
-                                <div class="task-item">
-                                    <input type="checkbox" class="task-checkbox" id="task-performance" data-function-task="set_high_performance">
-                                    <div class="task-info">
-                                        <h4>高性能模式</h4>
-                                        <p>切换电源计划</p>
-                                    </div>
-                                </div>
-                                <div class="task-item">
-                                    <input type="checkbox" class="task-checkbox" id="task-usb-power" data-function-task="disable_usb_power_save">
-                                    <div class="task-info">
-                                        <h4>禁用 USB 节能</h4>
-                                        <p>关闭 USB 选择性挂起</p>
-                                    </div>
-                                </div>
-                                <div class="task-item">
-                                    <input type="checkbox" class="task-checkbox" id="task-sleep" data-function-task="disable_sleep">
-                                    <div class="task-info">
-                                        <h4>禁用睡眠/休眠</h4>
-                                        <p>关闭系统睡眠</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="category-card">
-                            <div class="category-header">
-                                <div class="category-icon">🔍</div>
-                                <h3>故障诊断</h3>
-                            </div>
-                            <div class="task-list">
-                                <div class="task-item">
-                                    <input type="checkbox" class="task-checkbox" id="task-bsod" data-function-task="collect_bsod">
-                                    <div class="task-info">
-                                        <h4>收集蓝屏日志</h4>
-                                        <p>请在「故障诊断」中选择转储文件并导出</p>
-                                    </div>
-                                </div>
-                                <div class="task-item">
-                                    <input type="checkbox" class="task-checkbox" id="task-sysinfo" data-function-task="system_information">
-                                    <div class="task-info">
-                                        <h4>查询系统信息</h4>
-                                        <p>显示 Windows、处理器、内存和 BIOS 信息</p>
-                                    </div>
-                                </div>
-                            </div>
+                        <div class="card log-section">
+                            <div class="card-title">📄 执行日志</div>
+                            <div class="log-container" id="functions-log" role="log" tabindex="-1" aria-label="所选任务执行日志"></div>
                         </div>
                     </div>
-
-                    <div class="btn-group">
-                        <button class="btn btn-primary" data-action="execute-selected">执行所选操作</button>
-                        <button class="btn btn-secondary" data-action="select-all">全选</button>
-                        <button class="btn btn-secondary" data-action="clear-all">清空</button>
-                    </div>
-
-                    <div class="card log-section" style="margin-top: 24px;">
-                        <div class="card-title">📄 执行日志</div>
-                        <div class="log-container" id="functions-log" role="log" aria-label="所选操作执行日志">
-                            <div class="log-entry info">请选择需要执行的操作。</div>
+                    <div class="task-runbar">
+                        <details id="selected-tasks">
+                            <summary id="selected-tasks-count">已选 0 项</summary>
+                            <ul id="selected-tasks-list"></ul>
+                        </details>
+                        <div class="task-runbar-actions">
+                            <button type="button" class="btn btn-secondary" id="clear-task-selection" data-action="clear-all" disabled>清空</button>
+                            <button type="button" class="btn btn-primary" id="execute-task-selection" data-action="execute-selected" disabled>执行所选任务</button>
                         </div>
                     </div>
                 </div>
@@ -1191,26 +1186,32 @@
                         <div class="card-title">🔧 目录配置</div>
                         <div class="config-editor">
                             <div class="form-group">
-                                <label>驱动备份目录</label>
-                                <input type="text" class="form-control" value="D:\DriverBackup">
+                                <label for="config-dir-backup">驱动备份目录</label>
+                                <input id="config-dir-backup" class="form-control">
                             </div>
                             <div class="form-group">
-                                <label>驱动安装目录</label>
-                                <input type="text" class="form-control" value="D:\DriverBackup">
+                                <label for="config-dir-install">INF 驱动安装目录</label>
+                                <input id="config-dir-install" class="form-control">
                             </div>
                             <div class="form-group">
-                                <label>补丁文件目录</label>
-                                <input type="text" class="form-control" value="D:\WinPatches">
+                                <label for="config-dir-download">驱动包下载和离线安装目录</label>
+                                <input id="config-dir-download" class="form-control" placeholder="%LOCALAPPDATA%\ADLINK Maintenance Tool\Drivers">
                             </div>
                             <div class="form-group">
-                                <label>日志输出目录</label>
-                                <input type="text" class="form-control" value="C:\AdlinkMaintenanceTool\Logs">
+                                <label for="config-dir-patches">离线补丁目录</label>
+                                <input id="config-dir-patches" class="form-control">
+                            </div>
+                            <div class="form-group">
+                                <label for="config-dir-logs">脚本日志目录</label>
+                                <input id="config-dir-logs" class="form-control" placeholder="%LOCALAPPDATA%\ADLINK Maintenance Tool\Logs">
                             </div>
                         </div>
                         <div class="btn-group">
-                            <button class="btn btn-primary" data-action="config-save">保存配置</button>
-                            <button class="btn btn-secondary" data-action="config-reset">恢复默认</button>
+                            <button id="config-save" class="btn btn-primary" data-action="config-save" disabled>保存配置</button>
+                            <button id="config-reset" class="btn btn-secondary" data-action="config-reset" disabled>恢复默认</button>
                         </div>
+                        <p id="config-status" class="patch-status" role="status"></p>
+
                     </div>
 
                     <div class="card">
@@ -1219,6 +1220,7 @@
                             按功能分类勾选任务，保存后更新仪表盘上的默认执行计划。
                         </p>
 
+                        <div id="plan-task-catalog">
                         <!-- Tab 导航 -->
                         <div class="tab-nav">
                             <button class="tab-btn active" data-tab="tab-driver">💾 驱动管理</button>
@@ -1271,7 +1273,7 @@
                                         <input type="checkbox" class="task-checkbox" data-plan-task="patch_backup">
                                         <div class="task-info">
                                             <h4>补丁备份</h4>
-                                            <p>备份下载的补丁安装包到本地</p>
+                                            <p>将 Windows Update 可导出的已下载缓存备份到补丁目录；缓存内容由 Windows 决定</p>
                                         </div>
                                     </div>
                                     <div class="task-item">
@@ -1316,6 +1318,20 @@
                                         </div>
                                     </div>
                                     <div class="task-item">
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="disable_network_power_save">
+                                        <div class="task-info">
+                                            <h4>禁用网卡节能</h4>
+                                            <p>关闭驱动支持的选择性挂起和断开连接后睡眠功能</p>
+                                        </div>
+                                    </div>
+                                    <div class="task-item">
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="network_power_status">
+                                        <div class="task-info">
+                                            <h4>查询网卡节能状态</h4>
+                                            <p>显示当前网卡节能配置</p>
+                                        </div>
+                                    </div>
+                                    <div class="task-item">
                                         <input type="checkbox" class="task-checkbox" data-plan-task="power_status">
                                         <div class="task-info">
                                             <h4>查询当前电源模式</h4>
@@ -1329,6 +1345,20 @@
                             <div class="tab-pane" id="tab-system">
                                 <div class="task-list">
                                     <div class="task-item">
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="firewall_status">
+                                        <div class="task-info">
+                                            <h4>查询Windows 防火墙</h4>
+                                            <p>显示域、专用和公用网络配置的生效状态</p>
+                                        </div>
+                                    </div>
+                                    <div class="task-item">
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="enable_firewall">
+                                        <div class="task-info">
+                                            <h4>启用Windows 防火墙</h4>
+                                            <p>启用全部三个网络配置的防火墙</p>
+                                        </div>
+                                    </div>
+                                    <div class="task-item">
                                         <input type="checkbox" class="task-checkbox" data-plan-task="disable_firewall">
                                         <div class="task-info">
                                             <h4>关闭防火墙</h4>
@@ -1336,31 +1366,45 @@
                                         </div>
                                     </div>
                                     <div class="task-item">
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="automatic_updates_status">
+                                        <div class="task-info">
+                                            <h4>查询自动更新策略</h4>
+                                            <p>显示 Windows 自动更新的注册表策略状态</p>
+                                        </div>
+                                    </div>
+                                    <div class="task-item">
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="enable_automatic_updates">
+                                        <div class="task-info">
+                                            <h4>启用自动更新策略</h4>
+                                            <p>设置为允许 Windows 自动更新</p>
+                                        </div>
+                                    </div>
+                                    <div class="task-item">
                                         <input type="checkbox" class="task-checkbox" data-plan-task="disable_automatic_updates">
                                         <div class="task-info">
                                             <h4>关闭自动更新</h4>
-                                            <p>禁用 Windows 自动更新服务</p>
+                                            <p>关闭 Windows 自动更新策略</p>
+                                        </div>
+                                    </div>
+                                    <div class="task-item">
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="defender_status">
+                                        <div class="task-info">
+                                            <h4>查询Defender 实时保护</h4>
+                                            <p>显示实时保护和防篡改保护状态</p>
+                                        </div>
+                                    </div>
+                                    <div class="task-item">
+                                        <input type="checkbox" class="task-checkbox" data-plan-task="enable_defender">
+                                        <div class="task-info">
+                                            <h4>启用Defender 实时保护</h4>
+                                            <p>启用 Microsoft Defender 实时保护</p>
                                         </div>
                                     </div>
                                     <div class="task-item">
                                         <input type="checkbox" class="task-checkbox" data-plan-task="disable_defender">
                                         <div class="task-info">
-                                            <h4>关闭 Windows Defender</h4>
+                                            <h4>关闭 Defender 实时保护</h4>
                                             <p>禁用 Windows Defender 实时保护（生产环境慎用）</p>
-                                        </div>
-                                    </div>
-                                    <div class="task-item">
-                                        <input type="checkbox" class="task-checkbox" data-plan-task="disable_network_power_save">
-                                        <div class="task-info">
-                                            <h4>禁用网卡节能</h4>
-                                            <p>关闭网卡节能功能，确保网络稳定</p>
-                                        </div>
-                                    </div>
-                                    <div class="task-item">
-                                        <input type="checkbox" class="task-checkbox" data-plan-task="network_power_status">
-                                        <div class="task-info">
-                                            <h4>查询网卡节能状态</h4>
-                                            <p>显示当前网卡节能配置</p>
                                         </div>
                                     </div>
                                 </div>
@@ -1407,13 +1451,28 @@
                                 </div>
                             </div>
                         </div>
+                        </div>
 
                         <div class="btn-group">
                             <button class="btn btn-primary" data-action="plan-save">保存计划</button>
-                            <button class="btn btn-secondary" data-action="plan-export">导出配置</button>
-                            <button class="btn btn-secondary" data-action="plan-import">导入配置</button>
+                            <button class="btn btn-secondary" data-action="plan-export">导出计划</button>
+                            <button class="btn btn-secondary" data-action="plan-import">导入计划</button>
                         </div>
+                        <input id="plan-file" type="file" accept=".json,application/json" hidden>
                         <p id="plan-save-status" class="patch-status" role="status"></p>
+                    </div>
+                    <div class="card">
+                        <div class="card-title">任务历史</div>
+                        <div class="btn-group history-controls">
+                            <label>搜索日志 <input id="history-search" type="search" class="form-control"></label>
+                            <label>日志级别 <select id="history-level" class="form-control">
+                                <option value="">全部</option><option value="success">成功</option>
+                                <option value="warning">警告</option><option value="error">失败</option><option value="info">信息</option>
+                            </select></label>
+                            <button id="history-export" type="button" class="btn btn-secondary" disabled>导出日志</button>
+                        </div>
+                        <p id="history-status" class="patch-status" role="status"></p>
+                        <div id="history-list"></div>
                     </div>
                 </div>
             </div>

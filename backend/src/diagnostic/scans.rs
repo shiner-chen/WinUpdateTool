@@ -1,5 +1,5 @@
 use super::*;
-use crate::services::script_executor::ScriptExecutor;
+use crate::maintenance::{self, Query, ScriptResult};
 use serde_json::{json, Value};
 use std::{collections::VecDeque, future::Future, sync::{Arc, Mutex}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
 use tokio::sync::watch;
@@ -109,10 +109,15 @@ pub async fn receive_scan(mut receiver: ScanReceiver) -> ScanResult {
 }
 
 pub async fn collect(source: &str, script: &str, args: Vec<String>) -> Value {
-    let args: Vec<_> = args.iter().map(String::as_str).collect();
-    let result = ScriptExecutor::new().execute_with_logs(
-        script, &args, Some(Duration::from_secs(90)), None, |_| {},
-    ).await;
+    let result = maintenance::execute_script(script, &args, Some(Duration::from_secs(90)), None, |_| {}).await;
+    collector_data(source, result)
+}
+
+pub async fn collect_query(source: &str, query: Query) -> Value {
+    collector_data(source, maintenance::query(query, |_| {}).await)
+}
+
+fn collector_data(source: &str, result: anyhow::Result<ScriptResult>) -> Value {
     match result {
         Ok(result) if result.success => result.data,
         Ok(result) => json!({"sources":[{"source":source,"status":"failed","detail":result.message}]}),
@@ -142,8 +147,8 @@ pub async fn scan(days: u16) -> ScanResult {
         collect("Application", "diagnostic/events.ps1", application_args),
         collect("update", "diagnostic/changes.ps1", args(window.start - 604800, "-Kind", "update")),
         collect("driver", "diagnostic/changes.ps1", args(window.start - 604800, "-Kind", "driver")),
-        collect("machine", "diagnostic/overview.ps1", vec![]),
-        collect("dump", "diagnostic/dump-inventory.ps1", vec![]),
+        collect_query("machine", Query::SystemInfo),
+        collect_query("dump", Query::DumpType),
         collect("power", "power/query-status.ps1", vec![]),
         collect("installed_drivers", "driver/driver-list.ps1", vec![]),
     );

@@ -1,17 +1,18 @@
-import { element } from './shared.ts';
-import { loadPlan, savePlan } from './plan.ts';
-import { executeSelected, startOptimization } from './optimization.ts';
+import { element, queryStatus } from './shared.ts';
+import { exportPlan, importPlan, loadPlan, savePlan } from './plan.ts';
+import { startOptimization } from './optimization.ts';
+import './task-catalog.ts';
 import { loadDriverCatalog } from './drivers.ts';
 import { bindDashboardRefresh, refreshDashboard } from './dashboard.ts';
 import { changePowerSetting, refreshPowerStatus, rollback } from './power.ts';
 import { loadPatches, installSelectedPatches } from './patches.ts';
-import { selectAll, clearAll, saveConfig, resetConfig, exportPlan, importPlan } from './prototype.ts';
+import { loadDirectories, loadHistory, resetConfig, saveConfig } from './settings.ts';
 import './diagnostic/main.tsx';
 import { setMonitorActive } from './monitor/MonitorPage.tsx';
 
 const titles = {
     dashboard: '仪表盘',
-    functions: '功能分区',
+    functions: '自选任务',
     driver: '驱动管理',
     power: '电源管理',
     patches: '系统补丁',
@@ -31,6 +32,7 @@ for (const item of navigation) {
         element('page-title').textContent = titles[page];
         setMonitorActive(page === 'monitor');
         if (page === 'driver') loadDriverCatalog();
+        if (page === 'config') void loadHistory();
         if (page === 'dashboard') {
             void refreshDashboard();
             void refreshPowerStatus();
@@ -41,9 +43,6 @@ for (const item of navigation) {
 
 const actions: Record<string, () => void> = {
     'optimize': () => { void startOptimization(); },
-    'execute-selected': () => { void executeSelected(); },
-    'select-all': () => { void selectAll(); },
-    'clear-all': () => { void clearAll(); },
     'power-high': () => { void changePowerSetting('mode', '切换到高性能模式', {mode: 'high_performance'}); },
     'power-balanced': () => { void changePowerSetting('mode', '切换到平衡模式', {mode: 'balanced'}); },
     'power-saver': () => { void changePowerSetting('mode', '切换到节能模式', {mode: 'power_saver'}); },
@@ -70,15 +69,40 @@ for (const control of document.querySelectorAll<HTMLButtonElement>('button[data-
     if (action) control.addEventListener('click', action);
 }
 
-const tabs = document.querySelectorAll<HTMLButtonElement>('.tab-btn[data-tab]');
-for (const tab of tabs) {
-    tab.addEventListener('click', () => {
-        for (const button of tabs) button.classList.toggle('active', button === tab);
-        for (const pane of document.querySelectorAll('.tab-pane')) pane.classList.toggle('active', pane.id === tab.dataset.tab);
-    });
+async function loadHeaderInfo() {
+    const model = element('header-model');
+    const windows = element('header-windows');
+    try {
+        const { data } = await queryStatus<{ machine?: { model?: string; windows?: string } }>('diagnostic/overview');
+        if (!data.machine) throw new Error('系统概况不可用');
+        model.textContent = data.machine.model?.trim() || '型号未知';
+        windows.textContent = data.machine.windows?.trim() || '系统版本未知';
+    } catch {
+        model.textContent = '型号读取失败';
+        windows.textContent = '系统版本读取失败';
+    }
 }
+
+const headerClock = element<HTMLTimeElement>('header-clock');
+const clockFormat = new Intl.DateTimeFormat('sv-SE', {
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+function updateHeaderClock() {
+    const now = new Date();
+    const label = clockFormat.format(now);
+    if (headerClock.textContent !== label) {
+        headerClock.textContent = label;
+        headerClock.dateTime = now.toISOString();
+    }
+}
+
+updateHeaderClock();
+window.setInterval(updateHeaderClock, 1_000);
+void loadHeaderInfo();
 
 bindDashboardRefresh(refreshPowerStatus);
 void refreshPowerStatus();
 void refreshDashboard();
 void loadPlan();
+void loadDirectories();

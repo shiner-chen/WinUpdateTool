@@ -27,6 +27,7 @@ pub struct ScriptResult {
 
 /// 统一 API 响应体
 #[derive(Debug, Serialize)]
+#[cfg(feature = "web")]
 pub struct ApiResponse<T> {
     pub success: bool,
     pub message: String,
@@ -36,6 +37,7 @@ pub struct ApiResponse<T> {
     pub error_code: Option<String>,
 }
 
+#[cfg(feature = "web")]
 impl<T> ApiResponse<T> {
     pub fn ok(message: impl Into<String>, data: T) -> Self {
         Self { success: true, message: message.into(), data: Some(data), error_code: None }
@@ -46,6 +48,7 @@ impl<T> ApiResponse<T> {
     }
 }
 
+#[cfg(feature = "web")]
 impl ApiResponse<serde_json::Value> {
     pub fn script_failure(result: ScriptResult) -> Self {
         Self {
@@ -59,11 +62,13 @@ impl ApiResponse<serde_json::Value> {
 
 /// Accept the original action request and the documented boolean form.
 #[derive(Debug, Deserialize)]
+#[cfg(feature = "web")]
 pub struct PowerActionRequest {
     pub action: Option<String>,
     pub enabled: Option<bool>,
 }
 
+#[cfg(feature = "web")]
 impl PowerActionRequest {
     pub fn resolve(self) -> Result<&'static str, &'static str> {
         match (self.action.as_deref(), self.enabled) {
@@ -77,12 +82,14 @@ impl PowerActionRequest {
 }
 
 #[derive(Debug, Deserialize)]
+#[cfg(feature = "web")]
 pub struct SleepRequest {
     pub action: Option<String>,
     pub sleep_enabled: Option<bool>,
     pub hibernate_enabled: Option<bool>,
 }
 
+#[cfg(feature = "web")]
 impl SleepRequest {
     pub fn resolve(self) -> Result<&'static str, &'static str> {
         match (self.action, self.sleep_enabled, self.hibernate_enabled) {
@@ -97,6 +104,7 @@ impl SleepRequest {
 
 /// 电源模式请求：{"mode": "high_performance" | "balanced" | "power_saver"}
 #[derive(Debug, Deserialize)]
+#[cfg(feature = "web")]
 pub struct PowerModeRequest {
     pub mode: String,
 }
@@ -133,6 +141,7 @@ mod tests {
     }
 
     #[test]
+#[cfg(feature = "web")]
     fn power_action_request_parse() {
         let req: PowerActionRequest =
             serde_json::from_str(r#"{"action": "disable"}"#).unwrap();
@@ -140,6 +149,7 @@ mod tests {
     }
 
     #[test]
+#[cfg(feature = "web")]
     fn power_mode_request_parse() {
         let req: PowerModeRequest =
             serde_json::from_str(r#"{"mode": "high_performance"}"#).unwrap();
