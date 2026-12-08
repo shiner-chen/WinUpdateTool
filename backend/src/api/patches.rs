@@ -53,11 +53,6 @@ impl InstallRequest {
             return Err("请选择有效的 KB 编号或全部补丁");
         }
 
-        let valid_update_id = |id: &str| {
-            id.len() == 36 && id.bytes().enumerate().all(|(i, byte)| {
-                if matches!(i, 8 | 13 | 18 | 23) { byte == b'-' } else { byte.is_ascii_hexdigit() }
-            })
-        };
         if self.update_ids.len() > 100 || !self.update_ids.iter().all(|id| valid_update_id(id))
             || (!self.update_ids.is_empty() && !matches!(self.mode, PatchMode::Online))
         {
@@ -88,6 +83,36 @@ impl InstallRequest {
         };
         Ok((script, args))
     }
+}
+
+fn valid_update_id(id: &str) -> bool {
+    id.len() == 36 && id.bytes().enumerate().all(|(index, byte)| {
+        if matches!(index, 8 | 13 | 18 | 23) { byte == b'-' } else { byte.is_ascii_hexdigit() }
+    })
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CatalogRequest {
+    directory: String,
+    update_ids: Vec<String>,
+    #[serde(default)]
+    install: bool,
+}
+
+#[post("/patches/download")]
+async fn download(req: HttpRequest, body: web::Json<CatalogRequest>, lock: MaintenanceLock) -> HttpResponse {
+    let request = body.into_inner();
+    if request.update_ids.is_empty() || request.update_ids.len() > 100
+        || !request.update_ids.iter().all(|id| valid_update_id(id))
+        || request.directory.len() > 1024
+        || !crate::services::local_data::is_windows_drive_path(&request.directory)
+    {
+        return HttpResponse::BadRequest().json(ApiResponse::<()>::err("请选择有效的补丁和本地保存目录"));
+    }
+    let mut args = vec!["-Directory".into(), request.directory, "-UpdateIds".into(), request.update_ids.join(",")];
+    if request.install { args.push("-Install".into()); }
+    run_script_request(req, lock, "patch/catalog-patch.ps1", args, None, None, None).await
 }
 
 fn valid_kb(item: &str) -> bool {
@@ -226,7 +251,7 @@ async fn browse_directory(req: HttpRequest, body: web::Json<BrowseDirectoryReque
 pub fn configure(cfg: &mut web::ServiceConfig) {
     #[cfg(windows)]
     cfg.service(browse_directory);
-    cfg.service(available).service(installed).service(install).service(backup).service(progress);
+    cfg.service(available).service(installed).service(install).service(download).service(backup).service(progress);
 }
 
 #[cfg(test)]

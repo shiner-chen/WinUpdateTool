@@ -10,7 +10,7 @@ export function setDashboardRefreshing(card: string, refreshing: boolean) {
     button.setAttribute('aria-disabled', String(refreshing));
 }
 
-function dashboardQuery<T>(card: 'drivers' | 'patches', path: string, loading: string, summarize: (data: T) => Summary) {
+function dashboardQuery<T>(card: string, path: string, loading: string, summarize: (data: T) => Summary) {
     let pending: Promise<ApiResponse<T>> | undefined;
     return () => {
         if (pending) return pending;
@@ -53,8 +53,51 @@ export const queryAvailablePatches = dashboardQuery<{ patches: Patch[] }>(
         : {text: '暂无可用更新', tone: 'success', symbol: '✓'},
 );
 
+const enabled: Summary = {text: '已开启', tone: 'success', symbol: '✓'};
+const disabled: Summary = {text: '已关闭', tone: 'warning', symbol: '⚠'};
+const unknown: Summary = {text: '状态未知', tone: 'info', symbol: 'ℹ'};
+
+const settingsQueries = {
+    firewall: dashboardQuery<{ profiles: { enabled: boolean | null }[] }>(
+        'firewall', 'system/firewall', '正在读取…',
+        ({ profiles }) => {
+            if (!profiles.length) return unknown;
+            if (profiles.some(profile => typeof profile.enabled !== 'boolean')) {
+                return {text: '部分状态未知', tone: 'warning', symbol: '⚠'};
+            }
+            const count = profiles.filter(profile => profile.enabled).length;
+            if (count === profiles.length) return { ...enabled, text: '全部开启' };
+            if (!count) return { ...disabled, text: '全部关闭' };
+            return { ...disabled, text: count + '/' + profiles.length + ' 项已开启' };
+        },
+    ),
+    defender: dashboardQuery<{ realtime_enabled: boolean | null }>(
+        'defender', 'system/defender', '正在读取…',
+        ({ realtime_enabled }) => {
+            if (realtime_enabled === true) return enabled;
+            if (realtime_enabled === false) return disabled;
+            return unknown;
+        },
+    ),
+    'automatic-updates': dashboardQuery<{ policy: string }>(
+        'automatic-updates', 'system/automatic-updates', '正在读取…',
+        ({ policy }) => {
+            switch (policy) {
+                case 'enabled': return { ...enabled, text: '策略已开启' };
+                case 'disabled': return { ...disabled, text: '策略已关闭' };
+                case 'not_configured': return { ...unknown, text: '策略未配置' };
+                default: return unknown;
+            }
+        },
+    ),
+};
+
+export function refreshDashboardSettings() {
+    return Promise.allSettled(Object.values(settingsQueries).map(query => query()));
+}
+
 export function refreshDashboard() {
-    return Promise.allSettled([queryDriverInventory(), queryAvailablePatches()]);
+    return Promise.allSettled([queryDriverInventory(), queryAvailablePatches(), refreshDashboardSettings()]);
 }
 
 export const powerCards = ['plan', 'usb', 'sleep', 'hibernate'] as const;
@@ -63,6 +106,7 @@ export function bindDashboardRefresh(refreshPowerStatus: () => Promise<void>) {
     const retries = {
         drivers: queryDriverInventory,
         patches: queryAvailablePatches,
+        ...settingsQueries,
         plan: refreshPowerStatus,
         usb: refreshPowerStatus,
         sleep: refreshPowerStatus,

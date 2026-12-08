@@ -518,6 +518,26 @@
         .driver-directory { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
         .driver-actions, .driver-check-all { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
         #driver-download-progress { width: 100%; margin-top: 14px; accent-color: var(--primary); }
+        .patch-download-progress { display: flex; align-items: center; gap: 12px; margin: 8px 0 12px; }
+        .patch-download-progress[hidden] { display: none; }
+        .patch-download-progress progress { flex: 1; min-width: 0; accent-color: var(--primary); }
+        #patch-download-percent { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+
+        #operation-confirmation {
+            width: min(420px, calc(100% - 32px));
+            max-height: calc(100% - 32px);
+            margin: auto;
+            padding: 24px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            color: var(--text-primary);
+            background: var(--bg-card);
+            box-shadow: var(--shadow);
+        }
+        #operation-confirmation::backdrop { background: rgba(15, 23, 42, .45); }
+        #operation-confirmation h2 { font-size: 18px; }
+        #operation-confirmation-message { margin-top: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+        #operation-confirmation .btn-group { justify-content: flex-end; }
 
         /* 按钮组 */
         .btn-group {
@@ -923,6 +943,30 @@
                             </div>
                             <button class="status-retry" type="button" id="dashboard-hibernate-retry" aria-disabled="true" title="重新查询自动休眠" aria-label="重新查询自动休眠"><span aria-hidden="true">↻</span></button>
                         </div>
+                        <div class="status-item">
+                            <div class="status-icon info" id="dashboard-firewall-icon" aria-hidden="true">ℹ</div>
+                            <div class="status-info">
+                                <h3>Windows 防火墙</h3>
+                                <p id="dashboard-firewall-status" role="status">正在读取…</p>
+                            </div>
+                            <button class="status-retry" type="button" id="dashboard-firewall-retry" aria-disabled="true" title="重新查询Windows 防火墙" aria-label="重新查询Windows 防火墙"><span aria-hidden="true">↻</span></button>
+                        </div>
+                        <div class="status-item">
+                            <div class="status-icon info" id="dashboard-defender-icon" aria-hidden="true">ℹ</div>
+                            <div class="status-info">
+                                <h3>Defender 实时保护</h3>
+                                <p id="dashboard-defender-status" role="status">正在读取…</p>
+                            </div>
+                            <button class="status-retry" type="button" id="dashboard-defender-retry" aria-disabled="true" title="重新查询Defender 实时保护" aria-label="重新查询Defender 实时保护"><span aria-hidden="true">↻</span></button>
+                        </div>
+                        <div class="status-item">
+                            <div class="status-icon info" id="dashboard-automatic-updates-icon" aria-hidden="true">ℹ</div>
+                            <div class="status-info">
+                                <h3>Windows 自动更新</h3>
+                                <p id="dashboard-automatic-updates-status" role="status">正在读取…</p>
+                            </div>
+                            <button class="status-retry" type="button" id="dashboard-automatic-updates-retry" aria-disabled="true" title="重新查询Windows 自动更新" aria-label="重新查询Windows 自动更新"><span aria-hidden="true">↻</span></button>
+                        </div>
                     </div>
                     <p data-power-status="message" role="status"></p>
 
@@ -1149,24 +1193,32 @@
                         </div>
                         <p id="patch-list-status" class="patch-status" role="status"></p>
                         <ul id="patch-list" class="patch-list"></ul>
-                        <button class="btn btn-primary" id="install-selected-patches" data-patch-control disabled data-action="patch-install-selected">安装所选补丁</button>
+                        <label for="patch-directory">补丁保存和离线安装目录</label>
+                        <div class="patch-directory-picker">
+                            <input id="patch-directory" form="offline-patch-form" class="patch-directory" data-patch-control value="C:\WindowsPatches" required>
+                            <button class="btn btn-secondary" id="browse-patch-directory" data-patch-control type="button">浏览…</button>
+                        </div>
+                        <p id="patch-directory-status" role="status" hidden></p>
+                        <div class="driver-actions" aria-label="所选补丁操作">
+                            <button class="btn btn-secondary" id="download-selected-patches" data-patch-control disabled type="button">下载所选补丁</button>
+                            <button class="btn btn-primary" id="download-install-selected-patches" data-patch-control disabled type="button">下载并安装所选补丁</button>
+                            <button class="btn btn-secondary" id="install-selected-patches" data-patch-control disabled data-action="patch-install-selected" type="button">通过 Windows Update 安装</button>
+                        </div>
                     </div>
                     <div class="card">
                         <div class="card-title">离线补丁</div>
                         <form id="offline-patch-form">
-                            <label for="patch-directory">本地补丁目录</label>
-                            <div class="patch-directory-picker">
-                                <input id="patch-directory" class="patch-directory" data-patch-control value="C:\WindowsPatches" required>
-                                <button class="btn btn-secondary" id="browse-patch-directory" data-patch-control type="button">浏览…</button>
-                            </div>
-                            <p id="patch-directory-status" role="status" hidden></p>
-                            <p class="patch-status">支持该目录下的 MSU 和 CAB 文件。安装期间请保持维护工具打开。</p>
+                            <p class="patch-status">安装上方目录中的 MSU、CAB 或已下载的补丁包。安装期间请保持维护工具打开。</p>
                             <button class="btn btn-secondary" data-patch-control type="submit">安装离线补丁</button>
                         </form>
                     </div>
                     <div class="card">
                         <div class="card-title">补丁安装记录</div>
                         <p id="patch-operation-status" role="status"></p>
+                        <div class="patch-download-progress" id="patch-download-progress-row" hidden>
+                            <progress id="patch-download-progress" aria-label="补丁下载进度" max="100"></progress>
+                            <span id="patch-download-percent" aria-hidden="true"></span>
+                        </div>
                         <div id="patch-operation-log" class="log-container" role="log" aria-label="补丁安装记录"></div>
                     </div>
                 </div>
@@ -1266,7 +1318,7 @@
                                         <input type="checkbox" class="task-checkbox" data-plan-task="patch_install" checked>
                                         <div class="task-info">
                                             <h4>系统补丁安装</h4>
-                                            <p>检测、下载并安装 Windows 系统更新，安装时会接受更新的许可条款。</p>
+                                            <p>安装「高级配置」中离线补丁目录内的所有适用 MSU 或 CAB 补丁。</p>
                                         </div>
                                     </div>
                                     <div class="task-item">
@@ -1479,5 +1531,15 @@
         </div>
     </div>
 
+    <dialog id="operation-confirmation" aria-labelledby="operation-confirmation-title" aria-describedby="operation-confirmation-message">
+        <form method="dialog">
+            <h2 id="operation-confirmation-title">ADLINK 工控机维护工具</h2>
+            <p id="operation-confirmation-message"></p>
+            <div class="btn-group">
+                <button class="btn btn-secondary" type="submit" value="cancel" autofocus>取消</button>
+                <button class="btn btn-primary" type="submit" value="confirm">确认</button>
+            </div>
+        </form>
+    </dialog>
 </body>
 </html>

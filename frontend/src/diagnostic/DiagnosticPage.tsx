@@ -10,7 +10,7 @@ const categoryIcons: Record<Category, string> = {
 }
 const sourceLabels: Record<string, string> = {
   read: '已读取', empty: '无记录', partial_history: '历史覆盖有限', denied: '权限不足',
-  missing: '来源缺失', failed: '读取失败', limited: '达到采集上限',
+  missing: '来源缺失', failed: '读取失败', limited: '达到采集上限', partial: '部分记录不可读',
 }
 const dumpLabels: Record<string, string> = {
   none: '关闭', small: '小内存转储', complete: '完整内存转储', kernel: '内核转储',

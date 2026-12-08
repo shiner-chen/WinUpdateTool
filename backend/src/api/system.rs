@@ -50,6 +50,7 @@ const CONFIG_TIMEOUT: Option<Duration> = Some(Duration::from_secs(45));
 #[serde(rename_all = "lowercase")]
 enum ConfigurationAction {
     Enable,
+    Disable,
 }
 
 #[derive(Deserialize)]
@@ -82,8 +83,11 @@ async fn change_configuration(
     body: web::Json<ConfigurationRequest>,
     lock: MaintenanceLock,
 ) -> HttpResponse {
-    let ConfigurationAction::Enable = body.into_inner().action;
-    let args = vec!["-Setting".into(), setting.into_inner(), "-Enable".into()];
+    let action = match body.into_inner().action {
+        ConfigurationAction::Enable => "-Enable",
+        ConfigurationAction::Disable => "-Disable",
+    };
+    let args = vec!["-Setting".into(), setting.into_inner(), action.into()];
     run_script_request(req, lock, CONFIG_SCRIPT, args, CONFIG_TIMEOUT, None, None).await
 }
 
@@ -184,7 +188,7 @@ mod tests {
                 .uri(path)
                 .insert_header(("Host", "127.0.0.1:3000"))
                 .insert_header(("Origin", "http://127.0.0.1:3000"))
-                .set_json(serde_json::json!({"action":"disable"}))
+                .set_json(serde_json::json!({"action": "invalid"}))
                 .to_request();
             assert_eq!(test::call_service(&app, invalid).await.status(), StatusCode::BAD_REQUEST);
             let remote_put = test::TestRequest::put()
@@ -194,6 +198,39 @@ mod tests {
                 .set_json(serde_json::json!({"action":"enable"}))
                 .to_request();
             assert_eq!(test::call_service(&app, remote_put).await.status(), StatusCode::FORBIDDEN);
+        }
+    }
+
+    #[actix_web::test]
+    async fn configuration_actions_reach_the_local_maintenance_lock() {
+        let lock = web::Data::new(tokio::sync::Mutex::new(()));
+        let _guard = lock.lock().await;
+        let app = test::init_service(
+            App::new()
+                .app_data(web::Data::new(crate::ListeningPort(3000)))
+                .app_data(lock.clone())
+                .configure(configure),
+        ).await;
+
+        for (origin, expected) in [
+            ("http://127.0.0.1:3000", StatusCode::CONFLICT),
+            ("https://example.invalid", StatusCode::FORBIDDEN),
+        ] {
+            for path in ["/system/automatic-updates", "/system/firewall", "/system/defender"] {
+                for action in ["enable", "disable"] {
+                    let request = test::TestRequest::put()
+                        .uri(path)
+                        .insert_header(("Host", "127.0.0.1:3000"))
+                        .insert_header(("Origin", origin))
+                        .set_json(serde_json::json!({"action": action}))
+                        .to_request();
+                    assert_eq!(
+                        test::call_service(&app, request).await.status(),
+                        expected,
+                        "{action} {path} from {origin}"
+                    );
+                }
+            }
         }
     }
 }

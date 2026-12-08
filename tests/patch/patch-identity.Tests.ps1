@@ -25,4 +25,18 @@ Describe 'Windows patch identity and results' {
         (Get-OfflinePatchResult 0x80242014).status | Should -Be 'pending_reboot'
         (Get-OfflinePatchResult 5).status | Should -Be 'failed'
     }
+
+    It 'counts files inside an exported Windows Update cache with a path longer than 260 characters' {
+        $testRoot = (Resolve-Path -LiteralPath 'TestDrive:\').ProviderPath
+        $cache = Join-Path $testRoot 'patch'
+        $extendedCache = '\\?\' + $cache
+        $deep = $extendedCache + '\' + ('a' * 120) + '\' + ('b' * 120)
+        try {
+            [void][IO.Directory]::CreateDirectory($deep)
+            [IO.File]::WriteAllText($deep + '\payload.bin', 'payload')
+            (Get-PatchCacheFileCount $cache) | Should -Be 1
+        } finally {
+            if ([IO.Directory]::Exists($extendedCache)) { [IO.Directory]::Delete($extendedCache, $true) }
+        }
+    }
 }

@@ -1,4 +1,4 @@
-import { chooseDirectory, element, errorMessage, queryStatus, readOperation } from './shared.ts';
+import { confirmOperation, chooseDirectory, element, errorMessage, queryStatus, readOperation } from './shared.ts';
 import type { Disableable, LogLevel } from './shared.ts';
 import { queryDriverInventory } from './dashboard.ts';
 
@@ -247,7 +247,7 @@ function syncDriverDownloadDirectory() {
 
 driverDownloadPath.addEventListener('change', syncDriverDownloadDirectory);
 bindDriverDirectory('browse-driver-download', driverDownloadPath, driverDownloadStatus, syncDriverDownloadDirectory);
-driverDownloadForm.addEventListener('submit', event => {
+driverDownloadForm.addEventListener('submit', async event => {
     event.preventDefault();
     if (driverBusy || driverDownloadForm.hidden || !driverCatalog?.model) return;
     const model = driverCatalog.model;
@@ -255,7 +255,8 @@ driverDownloadForm.addEventListener('submit', event => {
     const packages = driverCatalog.packages.filter(pkg => ids.has(pkg.id));
     if (!packages.length) return;
     const install = event.submitter === installButton;
-    if (install && !confirm('确认下载并安装所选的 ' + packages.length + ' 个驱动包吗？')) return;
+    if (install && !(await confirmOperation('确认下载并安装所选的 ' + packages.length + ' 个驱动包吗？'))) return;
+    if (driverBusy) return;
     const email = element<HTMLInputElement>('driver-download-email');
     const password = element<HTMLInputElement>('driver-download-password');
     const credentials = { email: email.value.trim(), password: password.value };
@@ -279,11 +280,16 @@ driverDownloadForm.addEventListener('submit', event => {
                     const result = await sendDriverRequest('download', {
                         model, category: pkg.windows, package_id: pkg.id, directory, credentials, install,
                     }, (line, level) => {
-                        appendDriverLog(driverDownloadLog, line, level);
-                        const progress = /^下载进度 (\d+)%/.exec(line);
+                        const progress = /^下载进度 (100|[0-9]{1,2})%（(\d+) \/ (\d+) 字节）$/.exec(line);
                         if (progress) {
-                            driverDownloadProgress.value = (completed * 100 + Number(progress[1])) / packages.length;
+                            const percent = Number(progress[1]);
+                            driverDownloadProgress.value = (completed * 100 + percent) / packages.length;
+                            driverDownloadStatus.textContent = label + ' · ' + percent + '% · '
+                                + formatSize(Number(progress[2])) + ' / ' + formatSize(Number(progress[3]));
+                            return;
                         }
+                        driverDownloadStatus.textContent = label;
+                        appendDriverLog(driverDownloadLog, line, level);
                     });
                     reboot ||= Boolean(result.data?.reboot_required);
                     if (result.success) succeeded++;
@@ -322,10 +328,10 @@ element('driver-backup-form').addEventListener('submit', event => {
 const driverInstallPath = element<HTMLInputElement>('driver-install-path');
 const driverInstallStatus = element('driver-install-status');
 bindDriverDirectory('browse-driver-install', driverInstallPath, driverInstallStatus);
-element('driver-install-form').addEventListener('submit', event => {
+element('driver-install-form').addEventListener('submit', async event => {
     event.preventDefault();
     const directory = driverInstallPath.value.trim();
-    if (directory && confirm('将从该目录安装 INF 驱动。确认继续？')) {
+    if (directory && await confirmOperation('将从该目录安装 INF 驱动。确认继续？')) {
         runDriverRequest(driverInstallStatus, element('driver-install-log'),
             '正在导入驱动…', 'update', { mode: 'offline', directory });
     }
@@ -333,10 +339,10 @@ element('driver-install-form').addEventListener('submit', event => {
 
 const driverPackagesStatus = element('driver-packages-status');
 bindDriverDirectory('browse-driver-packages', driverPackagesPath, driverPackagesStatus);
-element('driver-packages-form').addEventListener('submit', event => {
+element('driver-packages-form').addEventListener('submit', async event => {
     event.preventDefault();
     const directory = driverPackagesPath.value.trim();
-    if (confirm('将批量安装 ' + (directory || '默认下载目录') + ' 中的驱动包。确认继续？')) {
+    if (await confirmOperation('将批量安装 ' + (directory || '默认下载目录') + ' 中的驱动包。确认继续？')) {
         runDriverRequest(driverPackagesStatus, element('driver-packages-log'),
             '正在安装离线驱动包…', 'install-packages', { directory: directory || null });
     }

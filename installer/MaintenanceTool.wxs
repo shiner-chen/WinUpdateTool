@@ -37,6 +37,9 @@
                     </Directory>
                     <Directory Id="PatchScripts" Name="patch">
                         <Component Id="OnlinePatch" Guid="*"><File Source="$(var.Payload)\scripts\patch\online-patch.ps1" /></Component>
+                        <Component Id="PatchDownloadProgress" Guid="*"><File Source="$(var.Payload)\scripts\patch\download-progress.ps1" /></Component>
+                        <Component Id="PatchCatalog" Guid="*"><File Source="$(var.Payload)\scripts\patch\patch-catalog.ps1" /></Component>
+                        <Component Id="CatalogPatch" Guid="*"><File Source="$(var.Payload)\scripts\patch\catalog-patch.ps1" /></Component>
                         <Component Id="OfflinePatch" Guid="*"><File Source="$(var.Payload)\scripts\patch\offline-patch.ps1" /></Component>
                         <Component Id="QueryAvailablePatches" Guid="*"><File Source="$(var.Payload)\scripts\patch\query-available.ps1" /></Component>
                         <Component Id="BackupPatchCache" Guid="*"><File Source="$(var.Payload)\scripts\patch\backup-cache.ps1" /></Component>
@@ -118,6 +121,9 @@
             <ComponentRef Id="DriverInstall" />
             <ComponentRef Id="OfflineDriverPackages" />
             <ComponentRef Id="OnlinePatch" />
+            <ComponentRef Id="PatchDownloadProgress" />
+            <ComponentRef Id="PatchCatalog" />
+            <ComponentRef Id="CatalogPatch" />
             <ComponentRef Id="OfflinePatch" />
             <ComponentRef Id="QueryAvailablePatches" />
             <ComponentRef Id="QueryInstalledPatches" />

@@ -6,6 +6,7 @@ Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot '..\common\admin-check.ps1')
 . (Join-Path $PSScriptRoot '..\common\json-output.ps1')
 . (Join-Path $PSScriptRoot '..\common\logger.ps1')
+. (Join-Path $PSScriptRoot 'patch-identity.ps1')
 $logFile = Get-MaintenanceLogPath 'backup-patches.log'
 
 try {
@@ -30,29 +31,33 @@ try {
         Write-JsonOutput -Success $true -Message 'Windows Update 暂无已下载且可读取的补丁缓存。' -Data @{ exported = 0 }
         return
     }
-    $folder = [IO.Directory]::CreateDirectory((Join-Path $target.FullName ('WindowsUpdateBackup-' + [guid]::NewGuid().ToString('N'))))
+    $folder = [IO.Directory]::CreateDirectory((Join-Path $target.FullName ('WindowsUpdateBackup-' + [guid]::NewGuid().ToString('N').Substring(0, 16))))
+    $index = 0
     $exports = @(
         foreach ($update in $cached) {
-            $name = '{0}-r{1}' -f ([guid]$update.Identity.UpdateID), ([int]$update.Identity.RevisionNumber)
+            $index++
+            $name = "update-$index"
             $directoryInfo = $folder.CreateSubdirectory($name)
             $package = $directoryInfo.FullName
             try {
                 $update.CopyFromCache($package, $false)
-                $files = @(Get-ChildItem -LiteralPath $package -Recurse -File)
-                if (-not $files.Count) { throw '缓存接口没有导出文件。' }
+                $fileCount = Get-PatchCacheFileCount $package
+                if ($fileCount -eq 0) { throw [IO.IOException]::new('Windows Update 缓存未提供可导出的文件。', 0x80246007) }
                 Write-Log -LogFile $logFile -Level OK -Message "$($update.Title) 已导出。"
-                @{ title = $update.Title; status = 'exported'; files = $files.Count; path = $package }
+                @{ title = $update.Title; status = 'exported'; files = $fileCount; path = $package }
             } catch {
                 $detail = $_.Exception.Message
                 $status = 'failed'
-                if ($_.Exception.HResult -eq 0x80246007) {
+                if ($_.Exception.GetBaseException().HResult -eq 0x80246007) {
                     $detail = 'Windows Update 无法提供完整缓存文件（0x80246007）。'
                     $status = 'cache_unavailable'
                 }
-                $remaining = @(Get-ChildItem -LiteralPath $package -Force)
-                if (-not $remaining.Count) {
-                    try { $directoryInfo.Delete() } catch { Write-Verbose $_.Exception.Message }
+                # Delete only an empty directory. Preserve any files WUA managed to copy.
+                try {
+                    [IO.Directory]::Delete(('\\?\' + $package))
                     $package = $null
+                } catch {
+                    Write-Verbose $_.Exception.Message
                 }
                 Write-Log -LogFile $logFile -Level WARN -Message "$($update.Title) 无法完整导出。$detail"
                 @{ title = $update.Title; status = $status; message = $detail; path = $package }

@@ -52,3 +52,11 @@ function Write-PatchError {
     Write-Log -LogFile $LogFile -Level ERROR -Message $ErrorRecord.Exception.Message
     Write-JsonError -Message $ErrorRecord.Exception.Message -ErrorCode $code
 }
+
+function Get-PatchCacheFileCount {
+    param([string]$Directory)
+
+    # Windows PowerShell 5.1's provider can fail when a payload path exceeds MAX_PATH.
+    $extended = '\\?\' + [IO.Path]::GetFullPath($Directory)
+    return @([IO.Directory]::EnumerateFiles($extended, '*', [IO.SearchOption]::AllDirectories)).Count
+}

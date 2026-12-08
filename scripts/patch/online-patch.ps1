@@ -9,6 +9,7 @@ Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot '..\common\logger.ps1')
 . (Join-Path $PSScriptRoot '..\common\admin-check.ps1')
 . (Join-Path $PSScriptRoot 'patch-identity.ps1')
+. (Join-Path $PSScriptRoot 'download-progress.ps1')
 $logFile = Get-MaintenanceLogPath 'online-patch.log'
 try {
     Assert-Admin | Out-Null
@@ -49,7 +50,15 @@ try {
         Write-Log -LogFile $logFile -Level INFO -Message "正在下载 $($download.Count) 项更新。"
         $downloader = $session.CreateUpdateDownloader()
         $downloader.Updates = $download
-        $downloadResult = $downloader.Download()
+        Write-Host '补丁下载进度 开始'
+        try {
+            $downloadResult = Invoke-WindowsUpdateDownload -Downloader $downloader -OnProgress {
+                param($percent)
+                Write-Host "补丁下载进度 $percent%"
+            }
+        } finally {
+            Write-Host '补丁下载进度 结束'
+        }
         $install = New-Object -ComObject Microsoft.Update.UpdateColl
         for ($index = 0; $index -lt $download.Count; $index++) {
             $update = $download.Item($index)

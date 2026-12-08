@@ -9,6 +9,24 @@ export function element<T extends HTMLElement = HTMLElement>(id: string): T {
     return target as T;
 }
 
+let confirmationPending = false;
+
+export function confirmOperation(message: string): Promise<boolean> {
+    const dialog = element<HTMLDialogElement>('operation-confirmation');
+    if (confirmationPending) return Promise.resolve(false);
+
+    element('operation-confirmation-message').textContent = message;
+    dialog.returnValue = '';
+    dialog.showModal();
+    confirmationPending = true;
+    return new Promise(resolve => {
+        dialog.addEventListener('close', () => {
+            confirmationPending = false;
+            resolve(dialog.returnValue === 'confirm');
+        }, { once: true });
+    });
+}
+
 export function errorMessage(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
 }

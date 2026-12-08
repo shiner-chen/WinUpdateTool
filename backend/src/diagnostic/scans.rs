@@ -132,6 +132,34 @@ fn records<T: serde::de::DeserializeOwned>(part: &Value, key: &str) -> Result<Ve
     }
 }
 
+fn collected_records<T: serde::de::DeserializeOwned>(
+    part: &Value, key: &str, source: &str, label: &str, sources: &mut Vec<Value>,
+) -> Vec<T> {
+    let Some(payload) = part.get(key) else {
+        return Vec::new();
+    };
+    let mut parsed = Vec::new();
+    let detail = match payload.as_array() {
+        Some(rows) => {
+            parsed.extend(rows.iter().filter_map(|row| T::deserialize(row).ok()));
+            let invalid = rows.len() - parsed.len();
+            if invalid == 0 {
+                return parsed;
+            }
+            format!("已跳过 {invalid} 条格式异常的{label}记录。")
+        }
+        None => format!("{label}采集结果格式异常，无法读取该来源的记录。"),
+    };
+    let status = if parsed.is_empty() { "failed" } else { "partial" };
+    if let Some(entry) = sources.iter_mut().find(|entry| entry["source"] == source) {
+        entry["status"] = json!(status);
+        entry["detail"] = json!(detail);
+    } else {
+        sources.push(json!({ "source": source, "status": status, "detail": detail }));
+    }
+    parsed
+}
+
 pub async fn scan(days: u16) -> ScanResult {
     let end = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|error| error.to_string())?.as_secs() as i64;
     let window = Window { start: end - i64::from(days) * 86400, end };
@@ -152,19 +180,19 @@ pub async fn scan(days: u16) -> ScanResult {
         collect("power", "power/query-status.ps1", vec![]),
         collect("installed_drivers", "driver/driver-list.ps1", vec![]),
     );
-    let mut events = records(&system, "events")?;
-    events.extend(records(&application, "events")?);
-    let mut changes = records(&updates, "changes")?;
-    changes.extend(records(&drivers, "changes")?);
-    let boundaries: Vec<Window> = records(&system, "bucket_boundaries")?;
-    let boundaries = if boundaries.is_empty() { records(&application, "bucket_boundaries")? } else { boundaries };
-    let mut analysis = analyze_events(events, window, if boundaries.is_empty() { std::slice::from_ref(&window) } else { &boundaries });
-    attach_changes(&mut analysis.findings, &analysis.incidents, &changes);
     let mut sources = Vec::<Value>::new();
     for part in [&system,&application,&updates,&drivers,&overview,&dumps,&power,&installed_drivers] {
         sources.extend(records(part, "sources")?);
     }
-    if !sources.iter().any(|item| matches!(item["status"].as_str(), Some("read" | "empty" | "limited" | "partial_history"))) {
+    let mut events = collected_records(&system, "events", "System", "事件", &mut sources);
+    events.extend(collected_records(&application, "events", "Application", "事件", &mut sources));
+    let boundaries: Vec<Window> = records(&system, "bucket_boundaries")?;
+    let boundaries = if boundaries.is_empty() { records(&application, "bucket_boundaries")? } else { boundaries };
+    let mut analysis = analyze_events(events, window, if boundaries.is_empty() { std::slice::from_ref(&window) } else { &boundaries });
+    let mut changes = collected_records(&updates, "changes", "update", "变更", &mut sources);
+    changes.extend(collected_records(&drivers, "changes", "driver", "变更", &mut sources));
+    attach_changes(&mut analysis.findings, &analysis.incidents, &changes);
+    if !sources.iter().any(|item| matches!(item["status"].as_str(), Some("read" | "empty" | "limited" | "partial_history" | "partial"))) {
         return Err("诊断数据源均无法读取，请检查访问权限后重试".into());
     }
     let dump_files: Vec<DumpFile> = records(&dumps, "dumps")?;

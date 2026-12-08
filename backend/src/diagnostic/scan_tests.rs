@@ -33,3 +33,77 @@ async fn expired_or_evicted_snapshot_is_unavailable() {
     }
     assert!(store.get(&id).is_none());
 }
+
+#[test]
+fn invalid_change_rows_do_not_discard_valid_changes() {
+    let part = json!({
+        "changes": [
+            {"kind":"update","time":20,"title":"KB1234567"},
+            {"kind":"update","time":21,"title":null},
+            {"kind":"update","time":22,"title":"KB1234568"}
+        ],
+        "sources": [{"source":"update","status":"read","requested_window":{"start":10,"end":30}}]
+    });
+    let mut sources = records(&part, "sources").unwrap();
+    let changes = collected_records::<Change>(&part, "changes", "update", "变更", &mut sources);
+
+    assert_eq!(changes.iter().map(|row| row.time).collect::<Vec<_>>(), [20, 22]);
+    assert_eq!(sources.len(), 1);
+    assert_eq!(sources[0]["status"], "partial");
+    assert_eq!(sources[0]["requested_window"]["start"], 10);
+    assert!(sources[0]["detail"].as_str().unwrap().contains('1'));
+}
+
+#[test]
+fn invalid_change_payload_is_reported_as_an_unreadable_source() {
+    for invalid in [json!(null), json!("invalid"), json!([{"time":20}])] {
+        let part = json!({"changes": invalid});
+        let mut sources = Vec::new();
+        assert!(collected_records::<Change>(&part, "changes", "driver", "变更", &mut sources).is_empty());
+        assert_eq!(sources[0]["source"], "driver");
+        assert_eq!(sources[0]["status"], "failed");
+    }
+}
+
+#[test]
+fn empty_changes_keep_the_original_source_status() {
+    let part = json!({"changes":[],"sources":[{"source":"driver","status":"denied"}]});
+    let mut sources = records(&part, "sources").unwrap();
+    assert!(collected_records::<Change>(&part, "changes", "driver", "变更", &mut sources).is_empty());
+    assert_eq!(sources, [part["sources"][0].clone()]);
+}
+
+#[test]
+fn malformed_event_rows_preserve_usable_events_and_channel_coverage() {
+    let part = json!({
+        "events":[
+            {"channel":"System","provider":"Microsoft-Windows-Kernel-Power","event_id":41,
+             "record_id":100,"recorded_at":20,"fields":{"code":"0"}},
+            {"channel":"System","provider":"Microsoft-Windows-Kernel-Power","event_id":41,
+             "record_id":null,"recorded_at":21}
+        ],
+        "sources":[{"source":"System","status":"partial_history","retained_window":{"start":15,"end":30}}]
+    });
+    let mut sources = records(&part, "sources").unwrap();
+    let events = collected_records::<RawEvent>(&part, "events", "System", "事件", &mut sources);
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].record_id, 100);
+    assert_eq!(sources[0]["status"], "partial");
+    assert_eq!(sources[0]["retained_window"]["start"], 15);
+}
+
+#[test]
+fn an_unreadable_event_channel_does_not_discard_the_other_channel() {
+    let system = json!({"events":null,"sources":[{"source":"System","status":"read"}]});
+    let application = json!({"events":[{
+        "channel":"Application","provider":"Application Error","event_id":1000,
+        "record_id":200,"recorded_at":22
+    }]});
+    let mut sources = records(&system, "sources").unwrap();
+    let mut events = collected_records::<RawEvent>(&system, "events", "System", "事件", &mut sources);
+    events.extend(collected_records(&application, "events", "Application", "事件", &mut sources));
+    let window = Window { start: 10, end: 30 };
+    let analysis = analyze_events(events, window, &[window]);
+    assert_eq!(analysis.counts[&Category::AppCrash], 1);
+    assert_eq!(sources[0]["status"], "failed");
+}

@@ -117,8 +117,9 @@ extern "system" {
 }
 
 pub fn show_startup_error(error: &anyhow::Error) {
+    tracing::error!(error = %format_args!("{error:#}"), "桌面程序启动失败");
     let title: Vec<u16> = "ADLINK 工控机维护工具\0".encode_utf16().collect();
-    let message: Vec<u16> = format!("{error:#}\0").encode_utf16().collect();
+    let message: Vec<u16> = "维护工具无法启动。请重新打开程序。如仍无法启动，请联系技术支持。\0".encode_utf16().collect();
     // Both strings are nul-terminated and remain alive throughout the call.
     unsafe { MessageBoxW(0, message.as_ptr(), title.as_ptr(), 0x10) };
 }

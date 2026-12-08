@@ -1,4 +1,4 @@
-import { downloadText, element, errorMessage, queryStatus, sendJson } from './shared.ts';
+import { confirmOperation, downloadText, element, errorMessage, queryStatus, sendJson } from './shared.ts';
 import type { LogLevel } from './shared.ts';
 
 const defaults = { backup: 'C:\\DriverBackup', install: 'C:\\DriverBackup', download: '', patches: 'C:\\WindowsPatches', logs: '' };
@@ -59,8 +59,8 @@ export function saveConfig() {
     return persistDirectories(values);
 }
 
-export function resetConfig() {
-    if (confirm('确认恢复默认目录吗？')) return persistDirectories(defaults);
+export async function resetConfig() {
+    if (await confirmOperation('确认恢复默认目录吗？')) return persistDirectories(defaults);
 }
 
 export type Run = {

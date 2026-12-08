@@ -1,4 +1,5 @@
-import { element, errorMessage, queryStatus, readOperation } from './shared.ts';
+import { refreshDashboardSettings } from './dashboard.ts';
+import { confirmOperation, element, errorMessage, queryStatus, readOperation } from './shared.ts';
 import type { ApiResponse, LogLevel } from './shared.ts';
 import { refreshPowerStatus } from './power.ts';
 import { recordRun } from './settings.ts';
@@ -9,7 +10,7 @@ type ReadTask = { query: string };
 type WriteTask = {
     endpoint: string;
     method: 'POST' | 'PUT';
-    body: () => object;
+    body: () => object | Promise<object>;
 };
 type Task = ReadTask | WriteTask | { unavailable: string };
 export type PlanEntry = { id: string; name: string };
@@ -28,7 +29,14 @@ const tasks: Readonly<Record<string, Task>> = {
         body: () => ({ backup_path: element<HTMLInputElement>('driver-backup-path').value.trim() }),
     },
     driver_inventory: { query: 'drivers/list' },
-    patch_install: { endpoint: 'patches/install', method: 'POST', body: () => ({ mode: 'online' }) },
+    patch_install: {
+        endpoint: 'patches/install',
+        method: 'POST',
+        body: async () => {
+            const { data } = await queryStatus<{ patches: string }>('settings/directories');
+            return { mode: 'offline', directory: data.patches, patches: ['all'] };
+        },
+    },
     patch_backup: {
         endpoint: 'patches/backup',
         method: 'POST',
@@ -42,13 +50,13 @@ const tasks: Readonly<Record<string, Task>> = {
     power_status: { query: 'system/status' },
     firewall_status: { query: 'system/firewall' },
     enable_firewall: { endpoint: 'system/firewall', method: 'PUT', body: () => ({ action: 'enable' }) },
-    disable_firewall: { unavailable: '当前版本不支持关闭防火墙。' },
+    disable_firewall: { endpoint: 'system/firewall', method: 'PUT', body: () => ({ action: 'disable' }) },
     automatic_updates_status: { query: 'system/automatic-updates' },
     enable_automatic_updates: { endpoint: 'system/automatic-updates', method: 'PUT', body: () => ({ action: 'enable' }) },
-    disable_automatic_updates: { unavailable: '当前版本不支持关闭自动更新。' },
+    disable_automatic_updates: { endpoint: 'system/automatic-updates', method: 'PUT', body: () => ({ action: 'disable' }) },
     defender_status: { query: 'system/defender' },
     enable_defender: { endpoint: 'system/defender', method: 'PUT', body: () => ({ action: 'enable' }) },
-    disable_defender: { unavailable: '当前版本不支持关闭 Defender 实时保护。' },
+    disable_defender: { endpoint: 'system/defender', method: 'PUT', body: () => ({ action: 'disable' }) },
     disable_network_power_save: { endpoint: 'system/network-power', method: 'PUT', body: () => ({}) },
     network_power_status: { query: 'system/network-power' },
     set_small_dump: { endpoint: 'diagnostic/dump-type', method: 'PUT', body: () => ({}) },
@@ -114,14 +122,16 @@ type ResultData = {
     sources?: Source[];
     reboot_required?: boolean;
     current_type?: string;
+    no_packages?: boolean;
 };
 
 async function runTask(task: ReadTask | WriteTask, log: Log): Promise<ApiResponse<ResultData>> {
     if ('query' in task) return queryStatus<ResultData>(task.query);
+    const body = await task.body();
     const response = await fetch('/api/v1/' + task.endpoint, {
         method: task.method,
         headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson' },
-        body: JSON.stringify(task.body()),
+        body: JSON.stringify(body),
     });
     const result = await readOperation<ResultData>(response, log);
     return { ...result, success: response.ok && result.success };
@@ -149,8 +159,9 @@ async function runTasks(
 ) {
     if (running) return false;
     const changes = entries.filter(({ id }) => 'endpoint' in findTask(id));
-    if (changes.length && !confirm(confirmation)) return false;
+    if (changes.length && !(await confirmOperation(confirmation))) return false;
 
+    if (running) return false;
     running = true;
     updateRunControls();
     if (progress) element('progress-section').style.display = 'block';
@@ -178,6 +189,11 @@ async function runTasks(
             log('正在执行：' + name);
             try {
                 const result = await runTask(task, (message, level) => log(name + ' · ' + message, level));
+                if (id === 'patch_install' && result.success && result.data?.no_packages) {
+                    skipped++;
+                    log(name + ' · 已跳过。' + result.message, 'warning', result.data);
+                    continue;
+                }
                 // The dump-type query only requires the CrashControl setting. File inventory is supplementary.
                 const sources = id === 'dump_type' && result.data?.current_type ? [] : result.data?.sources;
                 const unread = sources?.filter(({ status }) => status !== 'read' && status !== 'empty') ?? [];
@@ -215,5 +231,11 @@ async function runTasks(
             const task = findTask(id);
             return 'endpoint' in task && task.endpoint.startsWith('power/');
         })) void refreshPowerStatus();
+        if (changes.some(({ id }) => {
+            const task = findTask(id);
+            return 'endpoint' in task && ['system/firewall', 'system/defender', 'system/automatic-updates'].includes(task.endpoint);
+        })) {
+            void refreshDashboardSettings();
+        }
     }
 }

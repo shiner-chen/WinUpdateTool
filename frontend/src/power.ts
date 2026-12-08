@@ -1,4 +1,4 @@
-import { element, errorMessage, queryStatus, readOperation } from './shared.ts';
+import { confirmOperation, element, errorMessage, queryStatus, readOperation } from './shared.ts';
 import type { LogLevel } from './shared.ts';
 import { powerCards, setDashboardRefreshing } from './dashboard.ts';
 
@@ -139,8 +139,8 @@ async function loadPowerStatus() {
     }
 }
 
-export function rollback() {
-    if (confirm('确定要恢复预设电源和 USB 设置吗？')) {
+export async function rollback() {
+    if (await confirmOperation('确定要恢复预设电源和 USB 设置吗？')) {
         changePowerSetting('rollback', '回滚电源设置');
     }
 }
