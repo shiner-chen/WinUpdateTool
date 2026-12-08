@@ -30,6 +30,7 @@ pub(crate) struct Directories {
     download: String,
     patches: String,
     logs: String,
+    diagnostics: String,
 }
 
 impl Default for Directories {
@@ -40,6 +41,7 @@ impl Default for Directories {
             download: String::new(),
             patches: r"C:\WindowsPatches".into(),
             logs: String::new(),
+            diagnostics: String::new(),
         }
     }
 }
@@ -49,9 +51,33 @@ impl Directories {
         [&self.backup, &self.install, &self.patches]
             .into_iter()
             .all(|path| path.len() <= 1024 && is_windows_drive_path(path))
-            && [&self.download, &self.logs]
+            && [&self.download, &self.logs, &self.diagnostics]
                 .into_iter()
                 .all(|path| path.is_empty() || (path.len() <= 1024 && is_windows_drive_path(path)))
+    }
+}
+
+#[cfg(feature = "web")]
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum DirectoryUpdate {
+    Backup(String),
+    Install(String),
+    Download(String),
+    Patches(String),
+    Diagnostics(String),
+}
+
+#[cfg(feature = "web")]
+impl DirectoryUpdate {
+    pub(crate) fn apply(self, directories: &mut Directories) {
+        match self {
+            Self::Backup(path) => directories.backup = path,
+            Self::Install(path) => directories.install = path,
+            Self::Download(path) => directories.download = path,
+            Self::Patches(path) => directories.patches = path,
+            Self::Diagnostics(path) => directories.diagnostics = path,
+        }
     }
 }
 

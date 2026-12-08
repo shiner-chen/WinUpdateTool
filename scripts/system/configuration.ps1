@@ -20,6 +20,16 @@ try {
     switch ($Setting) {
         'firewall' {
             $names = @('Domain','Private','Public')
+            if ($Enable) {
+                try {
+                    if ((Get-Service -Name MpsSvc).Status -ne 'Running') {
+                        Start-Service -Name MpsSvc
+                    }
+                } catch {
+                    Write-JsonError -ErrorCode 'FIREWALL_SERVICE_FAILED' -Message ('无法启动 Windows 防火墙服务。' + $_.Exception.Message)
+                    exit 1
+                }
+            }
             if ($changing) {
                 $requested = if ($Enable) { 'True' } else { 'False' }
                 Set-NetFirewallProfile -Name $names -Enabled $requested -PolicyStore PersistentStore
@@ -33,6 +43,19 @@ try {
             if ($profiles.Count -ne $names.Count) { throw '未能读取全部 Windows 防火墙配置文件。' }
             $enabledCount = @($profiles | Where-Object { $_.enabled -eq $true }).Count
             $data = @{ profiles = $profiles }
+            if ($Enable) {
+                try {
+                    $service = Get-Service -Name MpsSvc
+                    $data.service_running = ($service.Status -eq 'Running')
+                } catch {
+                    Write-JsonError -ErrorCode 'FIREWALL_SERVICE_FAILED' -Message ('无法确认 Windows 防火墙服务已运行。' + $_.Exception.Message) -Data $data
+                    exit 1
+                }
+                if (-not $data.service_running) {
+                    Write-JsonError -ErrorCode 'FIREWALL_SERVICE_FAILED' -Message 'Windows 防火墙服务尚未运行，请在 Windows 安全中心检查防火墙状态。' -Data $data
+                    exit 1
+                }
+            }
             if ($changing) {
                 $matchingCount = @($profiles | Where-Object { $_.enabled -eq [bool]$Enable }).Count
                 if ($matchingCount -ne $names.Count) {
@@ -61,6 +84,19 @@ try {
                 elseif ($policy -eq 1) { 'disabled' }
                 else { 'unknown' }
             $data = @{ policy = $policyState }
+            if ($Enable -and $policyState -eq 'enabled') {
+                try {
+                    $service = Get-Service -Name wuauserv
+                    $data.service_available = ($service.StartType -ne 'Disabled')
+                } catch {
+                    Write-JsonError -ErrorCode 'UPDATE_SERVICE_UNAVAILABLE' -Message '已请求启用自动更新，但无法读取 Windows Update 服务状态。' -Data $data
+                    exit 1
+                }
+                if (-not $data.service_available) {
+                    Write-JsonError -ErrorCode 'UPDATE_SERVICE_UNAVAILABLE' -Message '自动更新策略允许更新，但 Windows Update 服务不可用。请在 Windows 更新设置中检查更新功能。' -Data $data
+                    exit 1
+                }
+            }
             if ($changing) {
                 $requested = if ($Enable) { 'enabled' } else { 'disabled' }
                 if ($policyState -ne $requested) {
@@ -81,13 +117,24 @@ try {
                 exit 1
             }
             $requestedAt = Get-Date
-            if ($changing) { Set-MpPreference -DisableRealtimeMonitoring ([bool]$Disable) }
-            $status = Get-MpComputerStatus
+            $enableError = $null
             if ($Enable) {
-                for ($attempt = 0; $attempt -lt 5 -and ($null -eq $status -or $status.RealTimeProtectionEnabled -ne $true); $attempt++) {
-                    Start-Sleep -Seconds 1
-                    $status = Get-MpComputerStatus
+                $status = Get-MpComputerStatus
+                if ($null -eq $status -or $status.RealTimeProtectionEnabled -ne $true) {
+                    try {
+                        Set-MpPreference -DisableRealtimeMonitoring $false
+                    } catch {
+                        $enableError = $_.Exception.Message
+                    }
+                    for ($attempt = 0; $attempt -le 15; $attempt++) {
+                        if ($attempt -gt 0) { Start-Sleep -Seconds 1 }
+                        $status = Get-MpComputerStatus
+                        if ($null -ne $status -and $status.RealTimeProtectionEnabled -eq $true) { break }
+                    }
                 }
+            } else {
+                if ($changing) { Set-MpPreference -DisableRealtimeMonitoring ([bool]$Disable) }
+                $status = Get-MpComputerStatus
             }
             if ($null -eq $status -or $null -eq $status.RealTimeProtectionEnabled) {
                 throw '未能读取 Defender 实时保护状态。'
@@ -99,8 +146,10 @@ try {
             }
             if ($changing -and $data.realtime_enabled -ne [bool]$Enable) {
                 $message = 'Defender 实时保护未达到所选状态。请查看 Windows 安全中心的运行状态及组织策略。'
+                $code = 'SETTING_NOT_EFFECTIVE'
                 if ($Enable) {
-                    $message = '已请求启用 Defender 实时保护，但复查时仍处于关闭状态。请在 Windows 安全中心中启用。'
+                    $message = '已请求启用 Defender 实时保护，但复查时仍处于关闭状态。'
+                    $data.enable_error = $enableError
                     try {
                         $data.preference_disable_realtime_monitoring = (Get-MpPreference).DisableRealtimeMonitoring
                     } catch {
@@ -112,16 +161,30 @@ try {
                             Id = @(5000, 5001, 5013)
                             StartTime = $requestedAt
                         }
-                        $data.recent_events = @(Get-WinEvent -FilterHashtable $filter -MaxEvents 5 | ForEach-Object {
-                            @{ id = $_.Id; time = $_.TimeCreated.ToString('o') }
+                        $data.recent_events = @(Get-WinEvent -FilterHashtable $filter | ForEach-Object {
+                            $matchingBlock = $_.Id -eq 5013 -and
+                                ($_.Properties.Value -match '\bDisableRealtimeMonitoring\b')
+                            if ($_.Id -ne 5013 -or $matchingBlock) {
+                                @{ id = $_.Id; time = $_.TimeCreated.ToString('o') }
+                            }
                         })
                     } catch {
                         $data.recent_events = @()
                     }
+                    if (@($data.recent_events | Where-Object { $_.id -eq 5013 }).Count -gt 0) {
+                        $code = 'DEFENDER_TAMPER_BLOCKED'
+                        $message = 'Windows 防篡改保护阻止了实时保护设置修改（事件 5013）。'
+                    } elseif ($data.running_mode -like '*Passive*') {
+                        $code = 'DEFENDER_PASSIVE_MODE'
+                        $message = "Defender 处于 $($data.running_mode) 模式。请先确认当前由哪个防病毒提供程序保护设备。"
+                    } elseif ($enableError) {
+                        $message = 'Defender 实时保护启用失败。' + $enableError
+                    }
+                    $message += ' 请在 Windows 安全中心 → 病毒和威胁防护 → 管理设置中检查实时保护。'
                 } elseif ($data.tamper_protected -eq $true) {
                     $message = 'Defender 实时保护仍处于开启状态，Windows 防篡改保护已开启。请查看 Windows 安全中心。'
                 }
-                Write-JsonError -ErrorCode 'SETTING_NOT_EFFECTIVE' -Message $message -Data $data
+                Write-JsonError -ErrorCode $code -Message $message -Data $data
                 exit 1
             }
             $message = if ($data.realtime_enabled) { 'Defender 实时保护已启用。' } else { 'Defender 实时保护已关闭。' }

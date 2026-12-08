@@ -6,9 +6,10 @@ use serde::{Deserialize, Serialize};
 use super::{plan::save_json, script::is_local_request};
 use crate::{
     models::response::ApiResponse,
-    services::local_data::{data_path, read_json, Directories, SETTINGS},
+    services::local_data::{data_path, read_json, Directories, DirectoryUpdate, SETTINGS},
 };
 const HISTORY: &str = "task-history.json";
+static DIRECTORIES_LOCK: Mutex<()> = Mutex::new(());
 static HISTORY_LOCK: Mutex<()> = Mutex::new(());
 
 fn json_result<T: Serialize>(
@@ -48,17 +49,43 @@ async fn put_directories(req: HttpRequest, settings: web::Json<Directories>) -> 
     }
     let settings = settings.into_inner();
     if !settings.valid() {
-        return HttpResponse::BadRequest()
-            .json(ApiResponse::<()>::err("请输入有效的 Windows 绝对目录"));
+        return invalid_directory();
     }
     json_result(
         web::block(move || {
+            let _guard = DIRECTORIES_LOCK.lock().unwrap_or_else(|error| error.into_inner());
             save_json(&data_path(SETTINGS)?, &settings)?;
             Ok(settings)
         })
         .await,
         "目录配置已保存",
     )
+}
+
+fn invalid_directory() -> HttpResponse {
+    HttpResponse::BadRequest().json(ApiResponse::<()>::err("请输入有效的 Windows 绝对目录"))
+}
+
+#[post("/settings/directories")]
+async fn update_directory(req: HttpRequest, update: web::Json<DirectoryUpdate>) -> HttpResponse {
+    if !is_local_request(&req) {
+        return HttpResponse::Forbidden().finish();
+    }
+    let update = update.into_inner();
+    let result = web::block(move || {
+        let _guard = DIRECTORIES_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+        let mut settings = read_json::<Directories>(SETTINGS)?;
+        update.apply(&mut settings);
+        if !settings.valid() {
+            return Ok(None);
+        }
+        save_json(&data_path(SETTINGS)?, &settings)?;
+        Ok(Some(settings))
+    }).await;
+    match result {
+        Ok(Ok(None)) => invalid_directory(),
+        result => json_result(result, "目录配置已保存"),
+    }
 }
 
 #[derive(Deserialize, Serialize)]
@@ -136,6 +163,7 @@ async fn record(req: HttpRequest, body: web::Json<Run>) -> HttpResponse {
 pub fn configure(cfg: &mut web::ServiceConfig) {
     cfg.service(get_directories)
         .service(put_directories)
+        .service(update_directory)
         .service(history)
         .service(record);
 }

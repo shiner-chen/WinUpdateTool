@@ -1,66 +1,129 @@
-import { confirmOperation, downloadText, element, errorMessage, queryStatus, sendJson } from './shared.ts';
+import { chooseDirectory, confirmOperation, downloadText, element, errorMessage, queryStatus, sendJson } from './shared.ts';
 import type { LogLevel } from './shared.ts';
 
-const defaults = { backup: 'C:\\DriverBackup', install: 'C:\\DriverBackup', download: '', patches: 'C:\\WindowsPatches', logs: '' };
+const defaults = { backup: 'C:\\DriverBackup', install: 'C:\\DriverBackup', download: '', patches: 'C:\\WindowsPatches', logs: '', diagnostics: '' };
 type Directories = typeof defaults;
-const keys = Object.keys(defaults) as (keyof Directories)[];
-const fields = Object.fromEntries(keys.map(key => [key, element<HTMLInputElement>('config-dir-' + key)])) as Record<keyof Directories, HTMLInputElement>;
+type DirectoryKey = keyof Directories;
+const keys = Object.keys(defaults) as DirectoryKey[];
+const fields = Object.fromEntries(keys.map(key => [key, element<HTMLInputElement>('config-dir-' + key)])) as Record<DirectoryKey, HTMLInputElement>;
+const browsers = keys.map(key => element<HTMLButtonElement>('browse-config-dir-' + key));
 const status = element('config-status');
 const save = element<HTMLButtonElement>('config-save');
 const reset = element<HTMLButtonElement>('config-reset');
-const targets = {
-    backup: ['driver-backup-path'],
-    install: ['driver-install-path'],
-    download: ['driver-download-path', 'driver-packages-path'],
-    patches: ['patch-directory'],
-    logs: [],
-};
+const directoryEditors = [
+    { key: 'backup', input: 'driver-backup-path', notice: 'driver-backup-status' },
+    { key: 'install', input: 'driver-install-path', notice: 'driver-install-status' },
+    { key: 'download', input: 'driver-download-path', notice: 'driver-download-status' },
+    { key: 'download', input: 'driver-packages-path', notice: 'driver-packages-status' },
+    { key: 'patches', input: 'patch-directory', notice: 'patch-directory-status' },
+] as const;
+const editors = directoryEditors.map(({ key, input, notice }) => ({
+    key,
+    input: element<HTMLInputElement>(input),
+    button: element<HTMLButtonElement>('save-' + input),
+    notice: element(notice),
+}));
+let savedDirectories = defaults;
+let busy = true;
 
-function applyDirectories(values: Directories, preserveEdits = false) {
-    for (const key of keys) {
-        fields[key].value = values[key];
-        for (const id of targets[key]) {
-            const input = element<HTMLInputElement>(id);
-            if (!preserveEdits || input.value === input.defaultValue) input.value = values[key];
-        }
+export function savedDirectory(key: DirectoryKey) {
+    return savedDirectories[key];
+}
+
+function applyDirectories(values: Directories, changed?: DirectoryKey | 'all') {
+    const inputs = [...keys.map(key => ({ key, input: fields[key] })), ...editors];
+    for (const { key, input } of inputs) {
+        const value = input.value;
+        const preserveDraft = changed !== 'all' && changed !== key && value !== input.defaultValue;
+        input.defaultValue = values[key];
+        input.value = preserveDraft ? value : values[key];
     }
+    const previousDiagnostics = savedDirectories.diagnostics;
+    savedDirectories = values;
+    if (changed === 'all' || changed === 'diagnostics' || previousDiagnostics !== values.diagnostics) {
+        window.dispatchEvent(new Event('diagnostic-directory-changed'));
+    }
+}
+
+function setBusy(value: boolean) {
+    busy = value;
+    save.disabled = reset.disabled = value;
+    for (const button of browsers) button.disabled = value;
+    for (const editor of editors) editor.button.disabled = value;
 }
 
 export async function loadDirectories() {
     try {
         const { data } = await queryStatus<Directories>('settings/directories');
-        applyDirectories(data, true);
+        applyDirectories(data);
     } catch (error) {
-        applyDirectories(defaults, true);
+        applyDirectories(defaults);
         status.textContent = '读取目录配置失败。' + errorMessage(error);
     } finally {
-        save.disabled = reset.disabled = false;
+        setBusy(false);
     }
 }
 
-async function persistDirectories(values: Directories) {
-    if (save.disabled) return;
-    save.disabled = reset.disabled = true;
+async function persistDirectories(method: 'POST' | 'PUT', values: Partial<Directories>, changed: DirectoryKey | 'all') {
+    if (busy) throw new Error('目录配置正在读取或保存，请稍后再试。');
+    setBusy(true);
     for (const key of keys) fields[key].disabled = true;
+    try {
+        applyDirectories(await sendJson<Directories>('settings/directories', method, values), changed);
+    } finally {
+        for (const key of keys) fields[key].disabled = false;
+        setBusy(false);
+    }
+}
+
+export function saveDirectory(key: DirectoryKey, value: string) {
+    return persistDirectories('POST', { [key]: value.trim() }, key);
+}
+
+async function saveDirectories(values: Directories) {
     status.textContent = '正在保存目录配置…';
     try {
-        applyDirectories(await sendJson<Directories>('settings/directories', 'PUT', values));
+        await persistDirectories('PUT', values, 'all');
         status.textContent = '目录配置已保存。';
     } catch (error) {
         status.textContent = '保存目录失败。' + errorMessage(error);
-    } finally {
-        save.disabled = reset.disabled = false;
-        for (const key of keys) fields[key].disabled = false;
     }
 }
 
 export function saveConfig() {
     const values = Object.fromEntries(keys.map(key => [key, fields[key].value.trim()])) as Directories;
-    return persistDirectories(values);
+    return saveDirectories(values);
 }
 
 export async function resetConfig() {
-    if (await confirmOperation('确认恢复默认目录吗？')) return persistDirectories(defaults);
+    if (await confirmOperation('确认恢复默认目录吗？')) return saveDirectories(defaults);
+}
+
+for (const [index, key] of keys.entries()) {
+    browsers[index].addEventListener('click', async () => {
+        setBusy(true);
+        try {
+            const directory = await chooseDirectory(fields[key].value.trim());
+            if (directory !== null) fields[key].value = directory;
+        } catch (error) {
+            status.textContent = '无法打开文件夹选择器。' + errorMessage(error);
+        } finally {
+            setBusy(false);
+        }
+    });
+}
+
+for (const { key, input, button, notice } of editors) {
+    button.addEventListener('click', async () => {
+        notice.hidden = false;
+        notice.textContent = '正在保存目录…';
+        try {
+            await saveDirectory(key, input.value);
+            notice.textContent = '目录已保存。';
+        } catch (error) {
+            notice.textContent = '保存目录失败。' + errorMessage(error);
+        }
+    });
 }
 
 export type Run = {

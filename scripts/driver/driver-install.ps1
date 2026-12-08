@@ -22,8 +22,13 @@ try {
         throw [UnauthorizedAccessException]::new('请以管理员身份启动维护工具，再导入或安装驱动。')
     }
     if ($Source -notmatch '^[a-zA-Z]:[\\/]') { throw '请输入 Windows 本地驱动目录的绝对路径。' }
-    $root = Get-Item -LiteralPath $Source -ErrorAction SilentlyContinue
-    if ($root -isnot [IO.DirectoryInfo]) { throw "驱动目录不存在或不可访问。$Source" }
+    try {
+        $root = Get-Item -LiteralPath $Source
+    } catch [System.Management.Automation.ItemNotFoundException], [System.Management.Automation.DriveNotFoundException] {
+        Write-JsonError -ErrorCode 'DRIVER_SOURCE_EMPTY' -Message "驱动目录不存在。$Source"
+        exit 1
+    }
+    if ($root -isnot [IO.DirectoryInfo]) { throw "驱动路径不是目录。$Source" }
     $drive = [IO.DriveInfo]::new($root.Root.FullName)
     if ($drive.DriveType -notin 'Fixed','Removable') { throw '请选择本地磁盘上的驱动目录。' }
     for ($parent = $root; $null -ne $parent; $parent = $parent.Parent) {
@@ -56,7 +61,10 @@ try {
             }
         }
     )
-    if (-not $files.Count) { throw '目录中没有可导入的 INF 驱动文件。' }
+    if (-not $files.Count) {
+        Write-JsonError -ErrorCode 'DRIVER_SOURCE_EMPTY' -Message '目录中没有可导入的 INF 驱动文件。'
+        exit 1
+    }
 
     $reboot = $false
     $failed = 0

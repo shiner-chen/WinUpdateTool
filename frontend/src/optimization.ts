@@ -1,4 +1,5 @@
 import { refreshDashboardSettings } from './dashboard.ts';
+import { runOnlineDriverUpdate } from './drivers.ts';
 import { confirmOperation, element, errorMessage, queryStatus, readOperation } from './shared.ts';
 import type { ApiResponse, LogLevel } from './shared.ts';
 import { refreshPowerStatus } from './power.ts';
@@ -12,7 +13,8 @@ type WriteTask = {
     method: 'POST' | 'PUT';
     body: () => object | Promise<object>;
 };
-type Task = ReadTask | WriteTask | { unavailable: string };
+type DriverUpdateTask = { driverUpdate: true };
+type Task = ReadTask | WriteTask | DriverUpdateTask | { unavailable: string };
 export type PlanEntry = { id: string; name: string };
 
 const power = (endpoint: string, body: object): WriteTask => ({
@@ -22,7 +24,7 @@ const power = (endpoint: string, body: object): WriteTask => ({
 });
 
 const tasks: Readonly<Record<string, Task>> = {
-    driver_update: { unavailable: '请在「驱动管理」中选择适配的驱动包并登录 ADLINK 下载。' },
+    driver_update: { driverUpdate: true },
     driver_backup: {
         endpoint: 'drivers/backup',
         method: 'POST',
@@ -36,11 +38,6 @@ const tasks: Readonly<Record<string, Task>> = {
             const { data } = await queryStatus<{ patches: string }>('settings/directories');
             return { mode: 'offline', directory: data.patches, patches: ['all'] };
         },
-    },
-    patch_backup: {
-        endpoint: 'patches/backup',
-        method: 'POST',
-        body: () => ({ directory: element<HTMLInputElement>('patch-directory').value.trim() }),
     },
     patch_installed: { query: 'patches/installed' },
     set_high_performance: power('mode', { mode: 'high_performance' }),
@@ -81,6 +78,51 @@ const startButton = element<HTMLButtonElement>('start-optimization');
 let running = false;
 let ready = false;
 let plan: readonly PlanEntry[] = [];
+
+type TaskState = 'pending' | 'running' | 'success' | 'error' | 'warning' | 'skipped';
+const stateLabels: Record<TaskState, string> = {
+    pending: '待执行', running: '执行中', success: '通过', error: '错误', warning: '警告', skipped: '跳过',
+};
+type PlanTaskView = { badge: HTMLButtonElement; reason: HTMLParagraphElement; logs: HTMLDivElement };
+const planTaskViews = new Map<string, PlanTaskView>();
+
+export function planTaskView(entry: PlanEntry): PlanTaskView {
+    const existing = planTaskViews.get(entry.id);
+    if (existing) return existing;
+
+    const badge = document.createElement('button');
+    badge.type = 'button';
+    const reason = document.createElement('p');
+    reason.className = 'plan-task-reason';
+    const logs = document.createElement('div');
+    logs.className = 'log-container plan-task-log';
+    logs.id = 'plan-task-log-' + entry.id;
+    logs.setAttribute('aria-label', entry.name + '执行日志');
+    badge.setAttribute('aria-controls', logs.id);
+    badge.addEventListener('click', () => {
+        logs.hidden = !logs.hidden;
+        badge.setAttribute('aria-expanded', String(!logs.hidden));
+    });
+    const view = { badge, reason, logs };
+    planTaskViews.set(entry.id, view);
+    setTaskState(view, 'pending');
+    return view;
+}
+
+function setTaskState(view: PlanTaskView | undefined, state: TaskState, reason = '') {
+    if (!view) return;
+    view.badge.className = 'plan-task-status ' + state;
+    view.badge.textContent = stateLabels[state];
+    view.badge.disabled = state === 'pending';
+    view.badge.title = state === 'pending' ? '' : '查看该任务的执行日志';
+    view.reason.textContent = reason;
+    view.reason.hidden = !reason;
+    if (state === 'pending') {
+        view.logs.replaceChildren();
+        view.logs.hidden = true;
+        view.badge.setAttribute('aria-expanded', 'false');
+    }
+}
 
 function updateRunControls() {
     startButton.disabled = running || !ready || plan.length === 0;
@@ -123,10 +165,21 @@ type ResultData = {
     reboot_required?: boolean;
     current_type?: string;
     no_packages?: boolean;
+    skipped?: boolean;
+    need_reboot?: boolean;
+    partial?: boolean;
+    registry_success?: boolean;
+    devices_modified?: number;
+    settings_changed?: number;
+    changed_adapters?: number;
+    drivers?: { status: string }[];
+    packages?: { status: string }[];
+    patches?: { status: string }[];
 };
 
-async function runTask(task: ReadTask | WriteTask, log: Log): Promise<ApiResponse<ResultData>> {
+async function runTask(task: ReadTask | WriteTask | DriverUpdateTask, log: Log): Promise<ApiResponse<ResultData>> {
     if ('query' in task) return queryStatus<ResultData>(task.query);
+    if ('driverUpdate' in task) return runDriverUpdate(log);
     const body = await task.body();
     const response = await fetch('/api/v1/' + task.endpoint, {
         method: task.method,
@@ -135,6 +188,24 @@ async function runTask(task: ReadTask | WriteTask, log: Log): Promise<ApiRespons
     });
     const result = await readOperation<ResultData>(response, log);
     return { ...result, success: response.ok && result.success };
+}
+
+async function runDriverUpdate(log: Log): Promise<ApiResponse<ResultData>> {
+    const { data } = await queryStatus<{ install: string; download: string }>('settings/directories');
+    const sources = [
+        { name: 'INF 驱动导入', endpoint: 'drivers/update', body: { mode: 'offline', directory: data.install } },
+        { name: '离线驱动包安装', endpoint: 'drivers/install-packages', body: { directory: data.download || null } },
+    ];
+    for (const source of sources) {
+        log('正在尝试' + source.name + '。', 'info');
+        const result = await runTask({ endpoint: source.endpoint, method: 'POST', body: () => source.body }, log);
+        if (result.success || result.error_code !== 'DRIVER_SOURCE_EMPTY') {
+            return { ...result, message: source.name + '。' + result.message };
+        }
+        log(source.name + '已跳过。' + result.message, 'warning');
+    }
+    log('等待选择 ADLINK 官网驱动包并登录。', 'info');
+    return runOnlineDriverUpdate(log);
 }
 
 export async function startOptimization() {
@@ -158,13 +229,19 @@ async function runTasks(
     progress?: typeof showProgress,
 ) {
     if (running) return false;
-    const changes = entries.filter(({ id }) => 'endpoint' in findTask(id));
+    const changes = entries.filter(({ id }) => {
+        const task = findTask(id);
+        return 'endpoint' in task || 'driverUpdate' in task;
+    });
     if (changes.length && !(await confirmOperation(confirmation))) return false;
 
     if (running) return false;
     running = true;
     updateRunControls();
-    if (progress) element('progress-section').style.display = 'block';
+    if (progress) {
+        element('progress-section').style.display = 'block';
+        for (const view of planTaskViews.values()) setTaskState(view, 'pending');
+    }
     logContainer.replaceChildren();
     const run: Run = { source: progress ? 'default_plan' : 'selected_tasks', started_at: Date.now(), log: [] };
     const log = (message: string, level: LogLevel = 'info', data?: unknown) => {
@@ -176,48 +253,72 @@ async function runTasks(
     };
     let succeeded = 0;
     let failed = 0;
+    let warned = 0;
     let skipped = 0;
     try {
         for (const [index, { id, name }] of entries.entries()) {
             progress?.('正在执行：' + name, index, entries.length);
             const task = findTask(id);
+            const view = progress ? planTaskViews.get(id) : undefined;
+            const taskLog = (message: string, level: LogLevel = 'info', data?: unknown) => {
+                log(name + ' · ' + message, level, data);
+                if (view) addLog(view.logs, message, level, data);
+            };
+            setTaskState(view, 'running');
             if ('unavailable' in task) {
                 skipped++;
-                log(name + ' · 已跳过。' + task.unavailable, 'warning');
+                taskLog('已跳过。' + task.unavailable, 'warning');
+                setTaskState(view, 'skipped', task.unavailable);
                 continue;
             }
-            log('正在执行：' + name);
+            taskLog('正在执行');
             try {
-                const result = await runTask(task, (message, level) => log(name + ' · ' + message, level));
-                if (id === 'patch_install' && result.success && result.data?.no_packages) {
+                const result = await runTask(task, taskLog);
+                if (result.success && (result.data?.skipped || (id === 'patch_install' && result.data?.no_packages))) {
                     skipped++;
-                    log(name + ' · 已跳过。' + result.message, 'warning', result.data);
+                    taskLog('已跳过。' + result.message, 'warning', result.data);
+                    setTaskState(view, 'skipped', result.message);
                     continue;
                 }
                 // The dump-type query only requires the CrashControl setting. File inventory is supplementary.
                 const sources = id === 'dump_type' && result.data?.current_type ? [] : result.data?.sources;
                 const unread = sources?.filter(({ status }) => status !== 'read' && status !== 'empty') ?? [];
-                let outcome = '成功';
-                let level: LogLevel = 'success';
+                const data = result.data;
+                const rebootRequired = data?.reboot_required || data?.need_reboot;
+                const partial = data?.partial || data?.registry_success ||
+                    Boolean(data?.devices_modified || data?.settings_changed || data?.changed_adapters) ||
+                    [data?.drivers, data?.packages, data?.patches].some(items =>
+                        Array.isArray(items) && items.some(item => ['processed', 'installed', 'already_installed', 'pending_reboot'].includes(item.status)));
+                let level: 'success' | 'error' | 'warning' = 'success';
+                let outcome = '通过';
                 if (!result.success || (sources?.length && unread.length === sources.length)) {
-                    outcome = '失败';
-                    level = 'error';
-                } else if (unread.length) {
-                    outcome = '部分完成';
+                    level = partial && !result.success ? 'warning' : 'error';
+                    outcome = level === 'warning' ? '部分完成' : '错误';
+                } else if (unread.length || rebootRequired) {
                     level = 'warning';
+                    outcome = unread.length ? '部分完成' : '需要重启';
                 }
                 if (level === 'success') succeeded++;
+                else if (level === 'warning') warned++;
                 else failed++;
-                const reboot = result.data?.reboot_required ? ' 请在方便时手动重启。' : '';
-                log(name + ' · ' + outcome + '。' + result.message + reboot, level, result.data);
+                const reboot = rebootRequired ? ' 请在方便时手动重启。' : '';
+                const errorCode = !result.success && result.error_code &&
+                    ['enable_firewall', 'enable_automatic_updates', 'enable_defender'].includes(id)
+                    ? ' [' + result.error_code + ']' : '';
+                const incompleteSources = unread.length ? '（' + unread.length + '/' + sources!.length + ' 个数据来源未完整读取）' : '';
+                const reason = result.message + incompleteSources + errorCode + reboot;
+                taskLog(outcome + '。' + reason, level, result.data);
+                setTaskState(view, level, level === 'success' ? '' : outcome + '。' + reason);
             } catch (error) {
                 failed++;
-                log(name + ' · 失败。' + errorMessage(error), 'error');
+                const reason = errorMessage(error);
+                taskLog('错误。' + reason, 'error');
+                setTaskState(view, 'error', reason);
             }
         }
-        const summary = '执行结束 · ' + succeeded + ' 项成功，' + failed + ' 项未全部完成，' + skipped + ' 项跳过';
+        const summary = '执行结束 · ' + succeeded + ' 项通过，' + warned + ' 项警告，' + failed + ' 项错误，' + skipped + ' 项跳过';
         progress?.(summary, entries.length, entries.length);
-        log(summary, failed || skipped ? 'warning' : 'success');
+        log(summary, failed || warned || skipped ? 'warning' : 'success');
         try {
             await recordRun(run);
         } catch (error) {

@@ -27,6 +27,39 @@ function Install-DriverInfFile {
     @{ path = $file.FullName; status = $status; exit_code = $code }
 }
 
+function Test-SerialIoDeviceMatch {
+    param([IO.FileInfo[]]$Infs)
+
+    # The Intel ADL-PCH bundle has four base INFs with a single x64 model section each.
+    if ($Infs.Count -ne 4 -or @($Infs | Where-Object Name -notmatch '^ialpss2_(gpio2|i2c|spi|uart2)_adl\.inf$').Count) {
+        return $null
+    }
+    $hardwareIds = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($inf in $Infs) {
+        $contents = Get-Content -LiteralPath $inf.FullName -Raw
+        $models = [regex]::Match($contents, '(?ims)^\[Intel\.NTamd64\.10\.0\][ \t]*\r?\n(.*?)(?=^\s*\[|\z)')
+        if (-not $models.Success) { return $null }
+        $entries = @($models.Groups[1].Value -split '\r?\n' | Where-Object { $_ -notmatch '^\s*(;.*)?$' })
+        if (-not $entries.Count) { return $null }
+        foreach ($entry in $entries) {
+            $model = [regex]::Match($entry, '(?i)^[^=]+=[^,]+,\s*((?:PCI|ACPI)\\[A-Z0-9_&]+)\s*(?:;.*)?$')
+            if (-not $model.Success) { return $null }
+            [void]$hardwareIds.Add($model.Groups[1].Value)
+        }
+    }
+
+    $tool = Join-Path $env:SystemRoot 'System32\pnputil.exe'
+    $output = & $tool /enum-devices /connected /deviceids
+    if ($LASTEXITCODE -ne 0) { return $null }
+    # Match ASCII IDs independently of translated PnPUtil field labels.
+    $presentIds = [regex]::Matches(($output -join [Environment]::NewLine), '(?im)(?:^|:)[ \t]*((?:PCI|ACPI)\\[A-Z0-9_&]+)[ \t]*\r?$')
+    if (-not $presentIds.Count) { return $null }
+    foreach ($presentId in $presentIds) {
+        if ($hardwareIds.Contains($presentId.Groups[1].Value)) { return $true }
+    }
+    return $false
+}
+
 function Invoke-DriverSetup {
     param([IO.FileInfo]$File, [string]$WorkDirectory)
 
@@ -34,6 +67,7 @@ function Invoke-DriverSetup {
     $installer = $File.FullName
     $responseFile = Join-Path $workingDirectory 'setup.iss'
     $realtekLog = $null
+    $serialIoReport = $null
     if ($File.Extension -eq '.msi') {
         $installer = Join-Path $env:SystemRoot 'System32\msiexec.exe'
         $arguments = '/i "{0}" /quiet /norestart REBOOT=ReallySuppress' -f $File.FullName
@@ -41,7 +75,11 @@ function Invoke-DriverSetup {
               (Select-String -LiteralPath $responseFile -Pattern '^Company\s*=\s*Realtek\b' -Quiet)) {
         $realtekLog = Join-Path $WorkDirectory 'realtek-install.log'
         $arguments = '/s /norestart /f1"{0}" /f2"{1}"' -f $responseFile, $realtekLog
-    } elseif ($File.Name -in 'SetupME.exe', 'SetupSerialIO.exe') {
+    } elseif ($File.Name -eq 'SetupSerialIO.exe') {
+        $serialIoReport = Join-Path (Split-Path -Parent $logFile) ('serialio-' + [guid]::NewGuid().ToString('N'))
+        [void][IO.Directory]::CreateDirectory($serialIoReport)
+        $arguments = '-s -report "{0}"' -f $serialIoReport
+    } elseif ($File.Name -eq 'SetupME.exe') {
         $arguments = '-s -report "{0}"' -f $WorkDirectory
     } elseif ($File.Name -match '^(SetupChipset|MEISetup|igxpin)\.exe$' -or $File.VersionInfo.CompanyName -match '^Intel\b') {
         $arguments = '-s -norestart'
@@ -63,7 +101,11 @@ function Invoke-DriverSetup {
         Write-Log -LogFile $logFile -Level WARN -Message $message
     }
     if ($exitCode -notin 0, 1641, 3010) {
-        return @{ status = 'failed'; exit_code = $exitCode; reboot_required = $false; message = "安装程序退出码 $exitCode。" }
+        $message = "安装程序退出码 $exitCode。"
+        if ($serialIoReport -and (Get-ChildItem -LiteralPath $serialIoReport -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1)) {
+            $message += " Intel 安装报告位于 $serialIoReport。"
+        }
+        return @{ status = 'failed'; exit_code = $exitCode; reboot_required = $false; message = $message }
     }
     if ($realtekLog) {
         $result = if (Test-Path -LiteralPath $realtekLog -PathType Leaf) {
@@ -101,11 +143,19 @@ function Install-OfflineDriverPackage {
             $installer = $files | Where-Object Extension -eq '.msi' |
                 Sort-Object { $_.FullName.Length }, FullName | Select-Object -First 1
         }
+        $infs = @($files | Where-Object Extension -eq '.inf' | Sort-Object FullName)
         if ($installer) {
+            if ($installer.Name -eq 'SetupSerialIO.exe' -and ($false -eq (Test-SerialIoDeviceMatch -Infs $infs))) {
+                return @{
+                    status = 'failed'
+                    not_applicable = $true
+                    reboot_required = $false
+                    message = '本机当前未枚举到此 Intel Serial IO 驱动包支持的控制器，已跳过安装。'
+                }
+            }
             return (Invoke-DriverSetup -File $installer -WorkDirectory $workspace)
         }
 
-        $infs = @($files | Where-Object Extension -eq '.inf' | Sort-Object FullName)
         if (-not $infs.Count) { throw '压缩包内没有可识别的安装程序或 INF。' }
         $drivers = @(foreach ($inf in $infs) { Install-DriverInfFile -File $inf })
         $failed = @($drivers | Where-Object { $_.status -eq 'failed' }).Count
@@ -137,7 +187,10 @@ function Install-OfflineDriverPackages {
             $_.Extension -in '.zip', '.msi', '.exe' -and
             -not $_.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)
         } | Sort-Object Name)
-    if (-not $packages.Count) { throw '目录中没有可安装的 ZIP、MSI 或 EXE 驱动包。' }
+    if (-not $packages.Count) {
+        Write-JsonError -ErrorCode 'DRIVER_SOURCE_EMPTY' -Message '目录中没有可安装的 ZIP、MSI 或 EXE 驱动包。'
+        exit 1
+    }
 
     $index = 0
     $results = @(
@@ -163,7 +216,10 @@ function Install-OfflineDriverPackages {
     $data = @{ packages = $results; reboot_required = $reboot }
     $message = "已处理 $($results.Count - $failed) 个驱动包，$failed 个未完成。"
     if ($failed -gt 0) {
-        Write-JsonError -ErrorCode 'DRIVER_INSTALL_INCOMPLETE' -Message $message -Data $data
+        if ($results.Count -eq 1) { $message += $results[0].message }
+        $inapplicable = @($results | Where-Object { $_['not_applicable'] -eq $true }).Count
+        $code = if ($inapplicable -eq $results.Count) { 'DRIVER_SOURCE_EMPTY' } else { 'DRIVER_INSTALL_INCOMPLETE' }
+        Write-JsonError -ErrorCode $code -Message $message -Data $data
         exit 1
     }
     Write-JsonOutput -Success $true -Message $message -Data $data

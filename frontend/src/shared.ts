@@ -1,6 +1,6 @@
 export type Disableable = HTMLButtonElement | HTMLInputElement | HTMLSelectElement;
 export type LogLevel = 'info' | 'warning' | 'success' | 'error';
-export type ApiResponse<T> = { success: boolean; message: string; data: T };
+export type ApiResponse<T> = { success: boolean; message: string; data: T; error_code?: string };
 type OperationEvent<T> = { type: 'log'; message: string } | { type: 'result'; result: ApiResponse<T> };
 
 export function element<T extends HTMLElement = HTMLElement>(id: string): T {

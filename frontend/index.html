@@ -352,6 +352,41 @@
             color: var(--text-secondary);
         }
 
+        .plan-task .task-item { cursor: default; gap: 12px; }
+        .plan-task .task-checkbox { flex-shrink: 0; margin-right: 4px; }
+        .plan-task .task-info { min-width: 0; overflow-wrap: anywhere; }
+        .plan-task .plan-task-reason { margin-top: 6px; color: #835414; }
+        .plan-task:has(.plan-task-status.error) .plan-task-reason { color: #9f313c; }
+        .plan-task:has(.plan-task-status.skipped) .plan-task-reason { color: var(--text-secondary); }
+        .plan-task-status {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            white-space: nowrap;
+            flex-shrink: 0;
+            border: 1px solid transparent;
+            border-radius: 16px;
+            padding: 5px 10px;
+            font: inherit;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            background: #e5e7eb;
+            color: #52606d;
+        }
+        .plan-task-status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+        .plan-task-status:not(:disabled)::after { content: '▾'; font-size: 12px; }
+        .plan-task-status[aria-expanded="true"]::after { content: '▴'; }
+        .plan-task-status:not(:disabled):hover { border-color: currentColor; }
+        .plan-task-status:disabled { cursor: default; opacity: 1; }
+        .plan-task-status.running { background: #dbeafe; color: #1d4ed8; }
+        .plan-task-status.success { background: #dcfce7; color: #166534; }
+        .plan-task-status.warning { background: #fef3c7; color: #92400e; }
+        .plan-task-status.error { background: #fee2e2; color: #991b1b; }
+        .plan-task-log { margin: 6px 0 0; max-height: 240px; }
+        .plan-task-log[hidden], .plan-task-reason[hidden] { display: none; }
+
         .btn-optimize:disabled {
             opacity: 0.6;
             cursor: default;
@@ -515,7 +550,8 @@
             background: #f6f8fb;
         }
         .driver-credentials { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
-        .driver-directory { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+        .driver-directory { display: flex; flex-wrap: wrap; gap: 8px; }
+        .driver-directory input { flex: 1 1 150px; min-width: 0; }
         .driver-actions, .driver-check-all { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
         #driver-download-progress { width: 100%; margin-top: 14px; accent-color: var(--primary); }
         .patch-download-progress { display: flex; align-items: center; gap: 12px; margin: 8px 0 12px; }
@@ -534,6 +570,19 @@
             background: var(--bg-card);
             box-shadow: var(--shadow);
         }
+        #plan-online-drivers {
+            width: min(860px, calc(100% - 32px));
+            max-height: calc(100% - 32px);
+            margin: auto;
+            padding: 16px;
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: var(--bg-card);
+        }
+        #plan-online-drivers .driver-catalog-card { margin: 0; box-shadow: none; }
+        #plan-online-drivers > .btn-group { justify-content: flex-end; }
+        #plan-online-drivers::backdrop,
         #operation-confirmation::backdrop { background: rgba(15, 23, 42, .45); }
         #operation-confirmation h2 { font-size: 18px; }
         #operation-confirmation-message { margin-top: 12px; line-height: 1.6; overflow-wrap: anywhere; }
@@ -972,7 +1021,7 @@
 
                     <div class="card optimize-section">
                         <h3>🚀 一键优化</h3>
-                        <p>按下方默认执行计划逐项运行，结果显示在执行日志中。</p>
+                        <p>按下方默认执行计划逐项运行。点击任务右侧的执行状态查看该任务日志。</p>
                         <button class="btn-optimize" id="start-optimization" data-action="optimize" disabled>开始优化</button>
 
                         <div id="progress-section" class="progress-section" style="display: none;">
@@ -1022,9 +1071,9 @@
 
                 <!-- 驱动管理页面 -->
                 <div class="page" id="driver">
-                    <div class="card driver-catalog-card">
+                    <div class="card driver-catalog-card" id="driver-catalog-card">
                         <header class="driver-catalog-header">
-                            <h3 class="card-title">ADLINK 官网驱动</h3>
+                            <h3 class="card-title" id="driver-catalog-title">ADLINK 官网驱动</h3>
                             <a id="driver-catalog-link" target="_blank" rel="noopener noreferrer" hidden>在 ADLINK 官网查看 ↗</a>
                         </header>
                         <form id="driver-catalog-form" class="driver-catalog-filters">
@@ -1061,6 +1110,7 @@
                                     <div class="driver-directory">
                                         <input id="driver-download-path" data-driver-control placeholder="%LOCALAPPDATA%\ADLINK Maintenance Tool\Drivers">
                                         <button class="btn btn-secondary" id="browse-driver-download" data-driver-control type="button">浏览…</button>
+                                        <button class="btn btn-secondary" id="save-driver-download-path" type="button" disabled>保存目录</button>
                                     </div>
                                 </div>
                                 <div class="driver-actions">
@@ -1090,6 +1140,7 @@
                             <div class="patch-directory-picker">
                                 <input id="driver-backup-path" class="patch-directory" data-driver-control value="C:\DriverBackup" required>
                                 <button class="btn btn-secondary" id="browse-driver-backup" data-driver-control type="button">浏览…</button>
+                                <button class="btn btn-secondary" id="save-driver-backup-path" type="button" disabled>保存目录</button>
                             </div>
                             <p class="patch-status">请在上方勾选驱动，并选择新目录或空目录。备份需要管理员权限。</p>
                             <button id="driver-backup-selected" class="btn btn-primary" data-driver-control type="submit" disabled>备份所选驱动</button>
@@ -1104,6 +1155,7 @@
                             <div class="patch-directory-picker">
                                 <input id="driver-install-path" class="patch-directory" data-driver-control placeholder="C:\DriverBackup" required>
                                 <button class="btn btn-secondary" id="browse-driver-install" data-driver-control type="button">浏览…</button>
+                                <button class="btn btn-secondary" id="save-driver-install-path" type="button" disabled>保存目录</button>
                             </div>
                             <p class="patch-status">可使用完整的驱动备份目录或解压后的 INF 驱动目录。安装需要管理员权限。</p>
                             <button class="btn btn-primary" data-driver-control type="submit">导入驱动</button>
@@ -1118,6 +1170,7 @@
                             <div class="patch-directory-picker">
                                 <input id="driver-packages-path" class="patch-directory" data-driver-control placeholder="%LOCALAPPDATA%\ADLINK Maintenance Tool\Drivers">
                                 <button class="btn btn-secondary" id="browse-driver-packages" data-driver-control type="button">浏览…</button>
+                                <button class="btn btn-secondary" id="save-driver-packages-path" type="button" disabled>保存目录</button>
                             </div>
                             <p class="patch-status">留空使用默认下载目录。将依次安装所选目录中的 ZIP、MSI 和 EXE 驱动包，需要管理员权限。</p>
                             <button class="btn btn-primary" data-driver-control type="submit">安装离线驱动包</button>
@@ -1197,6 +1250,7 @@
                         <div class="patch-directory-picker">
                             <input id="patch-directory" form="offline-patch-form" class="patch-directory" data-patch-control value="C:\WindowsPatches" required>
                             <button class="btn btn-secondary" id="browse-patch-directory" data-patch-control type="button">浏览…</button>
+                            <button class="btn btn-secondary" id="save-patch-directory" type="button" disabled>保存目录</button>
                         </div>
                         <p id="patch-directory-status" role="status" hidden></p>
                         <div class="driver-actions" aria-label="所选补丁操作">
@@ -1239,23 +1293,45 @@
                         <div class="config-editor">
                             <div class="form-group">
                                 <label for="config-dir-backup">驱动备份目录</label>
-                                <input id="config-dir-backup" class="form-control">
+                                <div class="driver-directory">
+                                    <input id="config-dir-backup" class="form-control">
+                                    <button class="btn btn-secondary" id="browse-config-dir-backup" type="button" disabled>浏览…</button>
+                                </div>
                             </div>
                             <div class="form-group">
                                 <label for="config-dir-install">INF 驱动安装目录</label>
-                                <input id="config-dir-install" class="form-control">
+                                <div class="driver-directory">
+                                    <input id="config-dir-install" class="form-control">
+                                    <button class="btn btn-secondary" id="browse-config-dir-install" type="button" disabled>浏览…</button>
+                                </div>
                             </div>
                             <div class="form-group">
                                 <label for="config-dir-download">驱动包下载和离线安装目录</label>
-                                <input id="config-dir-download" class="form-control" placeholder="%LOCALAPPDATA%\ADLINK Maintenance Tool\Drivers">
+                                <div class="driver-directory">
+                                    <input id="config-dir-download" class="form-control" placeholder="%LOCALAPPDATA%\ADLINK Maintenance Tool\Drivers">
+                                    <button class="btn btn-secondary" id="browse-config-dir-download" type="button" disabled>浏览…</button>
+                                </div>
                             </div>
                             <div class="form-group">
                                 <label for="config-dir-patches">离线补丁目录</label>
-                                <input id="config-dir-patches" class="form-control">
+                                <div class="driver-directory">
+                                    <input id="config-dir-patches" class="form-control">
+                                    <button class="btn btn-secondary" id="browse-config-dir-patches" type="button" disabled>浏览…</button>
+                                </div>
                             </div>
                             <div class="form-group">
                                 <label for="config-dir-logs">脚本日志目录</label>
-                                <input id="config-dir-logs" class="form-control" placeholder="%LOCALAPPDATA%\ADLINK Maintenance Tool\Logs">
+                                <div class="driver-directory">
+                                    <input id="config-dir-logs" class="form-control" placeholder="%LOCALAPPDATA%\ADLINK Maintenance Tool\Logs">
+                                    <button class="btn btn-secondary" id="browse-config-dir-logs" type="button" disabled>浏览…</button>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="config-dir-diagnostics">诊断包导出目录</label>
+                                <div class="driver-directory">
+                                    <input id="config-dir-diagnostics" class="form-control">
+                                    <button class="btn btn-secondary" id="browse-config-dir-diagnostics" type="button" disabled>浏览…</button>
+                                </div>
                             </div>
                         </div>
                         <div class="btn-group">
@@ -1269,7 +1345,7 @@
                     <div class="card">
                         <div class="card-title">📋 执行计划编辑</div>
                         <p style="color: var(--text-secondary); margin-bottom: 20px;">
-                            按功能分类勾选任务，保存后更新仪表盘上的默认执行计划。
+                            保存后更新仪表盘上的默认执行计划。计划保存在 <code>%LOCALAPPDATA%\ADLINK Maintenance Tool\execution-plan.json</code>。
                         </p>
 
                         <div id="plan-task-catalog">
@@ -1291,7 +1367,7 @@
                                         <input type="checkbox" class="task-checkbox" data-plan-task="driver_update" checked>
                                         <div class="task-info">
                                             <h4>驱动更新</h4>
-                                            <p>从 ADLINK 官网下载并安装最新驱动</p>
+                                            <p>优先导入 INF 驱动，其次安装离线驱动包，最后从 ADLINK 官网下载安装。在线安装需登录并选择驱动包。</p>
                                         </div>
                                     </div>
                                     <div class="task-item">
@@ -1319,13 +1395,6 @@
                                         <div class="task-info">
                                             <h4>系统补丁安装</h4>
                                             <p>安装「高级配置」中离线补丁目录内的所有适用 MSU 或 CAB 补丁。</p>
-                                        </div>
-                                    </div>
-                                    <div class="task-item">
-                                        <input type="checkbox" class="task-checkbox" data-plan-task="patch_backup">
-                                        <div class="task-info">
-                                            <h4>补丁备份</h4>
-                                            <p>将 Windows Update 可导出的已下载缓存备份到补丁目录；缓存内容由 Windows 决定</p>
                                         </div>
                                     </div>
                                     <div class="task-item">
@@ -1530,6 +1599,13 @@
             </div>
         </div>
     </div>
+
+    <dialog id="plan-online-drivers" aria-labelledby="driver-catalog-title">
+        <div id="plan-driver-catalog"></div>
+        <div class="btn-group">
+            <button class="btn btn-secondary" type="button" id="skip-plan-online-drivers">跳过在线安装</button>
+        </div>
+    </dialog>
 
     <dialog id="operation-confirmation" aria-labelledby="operation-confirmation-title" aria-describedby="operation-confirmation-message">
         <form method="dialog">

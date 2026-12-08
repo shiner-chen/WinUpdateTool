@@ -1,6 +1,6 @@
 import { downloadText, element, errorMessage, queryStatus } from './shared.ts';
 import type { ApiResponse } from './shared.ts';
-import { setOptimizationPlan, taskUnavailable } from './optimization.ts';
+import { planTaskView, setOptimizationPlan, taskUnavailable } from './optimization.ts';
 
 type Plan = { tasks: string[] };
 
@@ -26,6 +26,8 @@ function renderPlan(tasks: readonly string[], loaded = true) {
             const row = choice.closest('.task-item');
             if (!row) throw new Error('无法读取计划任务');
 
+            const wrapper = document.createElement('div');
+            wrapper.className = 'plan-task';
             const item = document.createElement('div');
             item.className = 'task-item';
             const checkbox = document.createElement('input');
@@ -35,7 +37,9 @@ function renderPlan(tasks: readonly string[], loaded = true) {
             checkbox.disabled = true;
             const id = choice.dataset.planTask ?? '';
             const name = row.querySelector('h4')?.textContent?.trim() || id;
-            entries.push({ id, name });
+            const entry = { id, name };
+            entries.push(entry);
+            const view = planTaskView(entry);
             checkbox.setAttribute('aria-label', name);
             const info = row.querySelector('.task-info');
             if (info) {
@@ -43,9 +47,12 @@ function renderPlan(tasks: readonly string[], loaded = true) {
                 const heading = copy.querySelector('h4');
                 if (heading) heading.textContent = name;
                 copy.querySelector('a')?.remove();
+                copy.append(view.reason);
                 item.append(checkbox, copy);
             }
-            return item;
+            item.append(view.badge);
+            wrapper.append(item, view.logs);
+            return wrapper;
         });
 
     setOptimizationPlan(entries, loaded);
@@ -123,13 +130,14 @@ fileInput.addEventListener('change', async () => {
         const plan = JSON.parse((await file.text()).replace(/^\uFEFF/, '')) as Partial<Plan> | null;
         const known = new Set(choices.map(choice => choice.dataset.planTask));
         if (!plan || !Array.isArray(plan.tasks) || new Set(plan.tasks).size !== plan.tasks.length ||
-            plan.tasks.some(id => typeof id !== 'string' || !known.has(id))) {
+            plan.tasks.some(id => typeof id !== 'string' || (id !== 'patch_backup' && !known.has(id)))) {
             throw new Error('任务列表无效，或包含未知或重复的任务');
         }
         if (saveButton?.disabled) return;
         for (const choice of choices) choice.checked = plan.tasks.includes(choice.dataset.planTask ?? '');
         updateChoiceAvailability();
-        status.textContent = '已载入 ' + plan.tasks.length + ' 项。点击「保存计划」后生效。';
+        const skipped = plan.tasks.includes('patch_backup') ? ' 已跳过旧计划中的补丁备份。' : '';
+        status.textContent = '已载入 ' + selectedTasks().length + ' 项。' + skipped + ' 点击「保存计划」后生效。';
     } catch (error) {
         status.textContent = '导入失败。' + errorMessage(error);
     }

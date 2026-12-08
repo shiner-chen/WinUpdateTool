@@ -1,5 +1,5 @@
 import { confirmOperation, chooseDirectory, element, errorMessage, queryStatus, readOperation } from './shared.ts';
-import type { Disableable, LogLevel } from './shared.ts';
+import type { ApiResponse, Disableable, LogLevel } from './shared.ts';
 import { queryDriverInventory } from './dashboard.ts';
 
 type Catalog = {
@@ -41,6 +41,42 @@ const catalogList = element('driver-catalog-list');
 const downloadButton = element<HTMLButtonElement>('driver-download-selected');
 const installButton = element<HTMLButtonElement>('driver-install-selected');
 let driverBusy = false;
+
+type OnlineResult = ApiResponse<{ reboot_required?: boolean; skipped?: boolean; partial?: boolean }>;
+const onlineDialog = element<HTMLDialogElement>('plan-online-drivers');
+const skipOnline = element<HTMLButtonElement>('skip-plan-online-drivers');
+let onlinePlan: { log: (message: string, level: LogLevel) => void; result?: OnlineResult } | undefined;
+
+skipOnline.addEventListener('click', () => { if (!driverBusy) onlineDialog.close(); });
+onlineDialog.addEventListener('cancel', event => { if (driverBusy) event.preventDefault(); });
+
+export function runOnlineDriverUpdate(log: (message: string, level: LogLevel) => void): Promise<OnlineResult> {
+    if (driverBusy || onlineDialog.open) throw new Error('已有驱动操作正在执行，请稍后重试。');
+    const card = element('driver-catalog-card');
+    const position = document.createComment('driver catalog');
+    const password = element<HTMLInputElement>('driver-download-password');
+    card.before(position);
+    element('plan-driver-catalog').append(card);
+    downloadButton.hidden = true;
+    driverDownloadLog.hidden = true;
+    driverDownloadProgress.hidden = true;
+    driverDownloadStatus.textContent = '';
+    password.value = '';
+    const context: NonNullable<typeof onlinePlan> = { log };
+    onlinePlan = context;
+    const completion = new Promise<OnlineResult>(resolve => {
+        onlineDialog.addEventListener('close', () => {
+            position.replaceWith(card);
+            downloadButton.hidden = false;
+            password.value = '';
+            onlinePlan = undefined;
+            resolve(context.result ?? { success: true, message: '已跳过 ADLINK 在线下载安装。', data: { skipped: true } });
+        }, { once: true });
+    });
+    onlineDialog.showModal();
+    if (driverDownloadForm.hidden || !driverCatalog?.packages.length) queryDriverCatalog();
+    return completion;
+}
 
 function selectedIds(list: HTMLElement) {
     return [...new Set(Array.from(list.querySelectorAll<HTMLInputElement>('input:checked'), input => input.value))];
@@ -108,6 +144,7 @@ updateDriverSelection();
 async function runDriverAction(status: HTMLElement, message: string, action: () => Promise<string>) {
     if (driverBusy) return;
     driverBusy = true;
+    skipOnline.disabled = true;
     driverControls.forEach(control => { control.disabled = true; });
     updateDriverSelection();
     status.textContent = message;
@@ -117,6 +154,7 @@ async function runDriverAction(status: HTMLElement, message: string, action: () 
         status.textContent = errorMessage(error);
     } finally {
         driverBusy = false;
+        skipOnline.disabled = false;
         driverControls.forEach(control => { control.disabled = false; });
         updateDriverSelection();
     }
@@ -240,7 +278,8 @@ let downloadDirectory = driverDownloadPath.value.trim();
 function syncDriverDownloadDirectory() {
     const previous = downloadDirectory;
     downloadDirectory = driverDownloadPath.value.trim();
-    if (!driverPackagesPath.value.trim() || driverPackagesPath.value.trim() === previous) {
+    if (!driverPackagesPath.value.trim() || driverPackagesPath.value.trim() === previous ||
+        driverPackagesPath.value === driverPackagesPath.defaultValue) {
         driverPackagesPath.value = downloadDirectory;
     }
 }
@@ -254,16 +293,17 @@ driverDownloadForm.addEventListener('submit', async event => {
     const ids = new Set(selectedIds(catalogList).map(Number));
     const packages = driverCatalog.packages.filter(pkg => ids.has(pkg.id));
     if (!packages.length) return;
-    const install = event.submitter === installButton;
+    const planUpdate = onlinePlan;
+    const install = Boolean(planUpdate) || event.submitter === installButton;
     if (install && !(await confirmOperation('确认下载并安装所选的 ' + packages.length + ' 个驱动包吗？'))) return;
-    if (driverBusy) return;
+    if (driverBusy || planUpdate !== onlinePlan) return;
     const email = element<HTMLInputElement>('driver-download-email');
     const password = element<HTMLInputElement>('driver-download-password');
     const credentials = { email: email.value.trim(), password: password.value };
     password.value = '';
     const directory = driverDownloadPath.value.trim() || null;
 
-    void runDriverAction(driverDownloadStatus, '正在处理所选驱动包…', async () => {
+    await runDriverAction(driverDownloadStatus, '正在处理所选驱动包…', async () => {
         driverDownloadLog.hidden = false;
         driverDownloadLog.replaceChildren();
         driverDownloadProgress.hidden = false;
@@ -271,11 +311,15 @@ driverDownloadForm.addEventListener('submit', async event => {
         let completed = 0;
         let succeeded = 0;
         let reboot = false;
+        const log = (message: string, level: LogLevel) => {
+            appendDriverLog(driverDownloadLog, message, level);
+            planUpdate?.log(message, level);
+        };
         try {
             for (const pkg of packages) {
                 const label = (completed + 1) + '/' + packages.length + ' · ' + pkg.name;
                 driverDownloadStatus.textContent = label;
-                appendDriverLog(driverDownloadLog, label, 'info');
+                log(label, 'info');
                 try {
                     const result = await sendDriverRequest('download', {
                         model, category: pkg.windows, package_id: pkg.id, directory, credentials, install,
@@ -289,17 +333,17 @@ driverDownloadForm.addEventListener('submit', async event => {
                             return;
                         }
                         driverDownloadStatus.textContent = label;
-                        appendDriverLog(driverDownloadLog, line, level);
+                        log(line, level);
                     });
                     reboot ||= Boolean(result.data?.reboot_required);
                     if (result.success) succeeded++;
-                    appendDriverLog(driverDownloadLog, result.message || '驱动操作失败', result.success ? 'success' : 'error');
+                    log(result.message || '驱动操作失败', result.success ? 'success' : 'error');
                     if (result.error_code === 'ADLINK_LOGIN_FAILED' || result.error_code === 'PERMISSION_DENIED') {
                         completed++;
                         break;
                     }
                 } catch (error) {
-                    appendDriverLog(driverDownloadLog, errorMessage(error), 'error');
+                    log(errorMessage(error), 'error');
                 }
                 completed++;
                 driverDownloadProgress.value = completed * 100 / packages.length;
@@ -309,9 +353,13 @@ driverDownloadForm.addEventListener('submit', async event => {
         }
         const skipped = packages.length - completed;
         const summary = (install ? '下载安装' : '下载') + '结束 · ' + succeeded + ' 个完成，' + (completed - succeeded) + ' 个未完成';
-        return summary + (skipped ? '，' + skipped + ' 个未处理。' : '。')
-            + (reboot ? ' 请在合适的时间手动重启。' : '');
+        const message = summary + (skipped ? '，' + skipped + ' 个未处理。' : '。');
+        if (planUpdate) {
+            planUpdate.result = { success: succeeded === packages.length, message, data: { reboot_required: reboot, partial: succeeded > 0 && succeeded < packages.length } };
+        }
+        return message + (reboot ? ' 请在合适的时间手动重启。' : '');
     });
+    if (planUpdate?.result) onlineDialog.close();
 });
 
 bindDriverDirectory('browse-driver-backup', driverBackupPath, driverBackupStatus);

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { chooseDirectory, diagnosticRequest, exportDiagnostics } from './api.ts'
 import { exportRequest, visibleIncidents } from './model.ts'
+import { savedDirectory, saveDirectory } from '../settings.ts'
 import { categories } from './types.ts'
 import type { Category, DumpOverview, ExportResult, Overview, Scan, Source, WindowRange } from './types.ts'
 
@@ -49,16 +50,24 @@ export function DiagnosticPage() {
   const [bucket, setBucket] = useState<WindowRange | null>(null)
   const [exportOpen, setExportOpen] = useState(false)
   const directoryInput = useRef<HTMLInputElement>(null)
-  const [directory, setDirectory] = useState('')
+  const [directory, setDirectory] = useState(() => savedDirectory('diagnostics'))
   const [dumpIds, setDumpIds] = useState<string[]>([])
   const [browsing, setBrowsing] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [savingDirectory, setSavingDirectory] = useState(false)
   const [exportNotice, setExportNotice] = useState('')
   const [exportResult, setExportResult] = useState<ExportResult>()
 
   useEffect(() => {
     diagnosticRequest<Overview>('overview').then(setOverview).catch(error => setNotice(error.message))
     diagnosticRequest<DumpOverview>('dump-type').then(setDumpOverview).catch(error => setNotice(error.message))
+  }, [])
+
+  useEffect(() => {
+    const update = () => setDirectory(savedDirectory('diagnostics'))
+    window.addEventListener('diagnostic-directory-changed', update)
+    update()
+    return () => window.removeEventListener('diagnostic-directory-changed', update)
   }, [])
 
   useEffect(() => {
@@ -113,8 +122,21 @@ export function DiagnosticPage() {
     }
   }
 
+  async function saveExportDirectory() {
+    setSavingDirectory(true)
+    setExportNotice('正在保存目录…')
+    try {
+      await saveDirectory('diagnostics', directory)
+      setExportNotice('目录已保存。')
+    } catch (error) {
+      setExportNotice('保存目录失败。' + (error instanceof Error ? error.message : String(error)))
+    } finally {
+      setSavingDirectory(false)
+    }
+  }
+
   const machine = overview?.machine
-  const busy = scanning || exporting || browsing
+  const busy = scanning || exporting || browsing || savingDirectory
   const incomplete = scan?.sources.some(source => !['read','empty'].includes(source.status))
   const events = scan ? visibleIncidents(scan.incidents, category, bucket) : []
   const visible = new Map(events.map(item => [item.id, item]))
@@ -146,6 +168,7 @@ export function DiagnosticPage() {
         <div className="diag-toolbar">
           <label>保存目录 <input ref={directoryInput} value={directory} required disabled={busy} onChange={event => setDirectory(event.target.value)}/></label>
           <button className="btn btn-secondary" type="button" disabled={busy} onClick={browse}>浏览…</button>
+          <button className="btn btn-secondary" type="button" disabled={busy || !directory.trim()} onClick={saveExportDirectory}>保存目录</button>
         </div>
         {Object.entries(scan.dumps).length > 0 && <fieldset>
           <legend>附带转储文件</legend>

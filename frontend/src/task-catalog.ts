@@ -23,12 +23,12 @@ function prepareChoice(input: HTMLInputElement) {
     const note = document.createElement('p');
     note.textContent = reason;
     heading.parentElement?.append(note);
-    const page = id === 'driver_update' ? 'driver' : id === 'collect_bsod' ? 'diagnostic' : undefined;
+    const page = id === 'collect_bsod' ? 'diagnostic' : undefined;
     if (page) {
         const link = document.createElement('a');
         link.href = '#' + page;
         link.dataset.taskPage = page;
-        link.textContent = page === 'driver' ? '前往驱动管理' : '前往故障诊断';
+        link.textContent = '前往故障诊断';
         heading.parentElement?.append(link);
     }
 }
