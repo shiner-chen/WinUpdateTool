@@ -76,7 +76,7 @@ try {
             $installer.AllowSourcePrompts = $false
             if ($installer.RebootRequiredBeforeInstallation) {
                 $reboot = $true
-                foreach ($update in $install) { $results.Add(@{ title = $update.Title; status = 'pending_reboot' }) }
+                foreach ($update in $install) { $results.Add(@{ title = $update.Title; status = 'reboot_before_install' }) }
             } else {
                 $installation = $installer.Install()
                 $reboot = $installation.RebootRequired

@@ -7,6 +7,7 @@ import { bindDashboardRefresh, refreshDashboard } from './dashboard.ts';
 import { changePowerSetting, refreshPowerStatus, rollback } from './power.ts';
 import { loadPatches, installSelectedPatches } from './patches.ts';
 import { loadDirectories, loadHistory, resetConfig, saveConfig } from './settings.ts';
+import { refreshOfflinePatchQueue } from './offline-patch-queue.ts';
 import './diagnostic/main.tsx';
 import { setMonitorActive } from './monitor/MonitorPage.tsx';
 
@@ -106,3 +107,8 @@ void refreshPowerStatus();
 void refreshDashboard();
 void loadPlan();
 void loadDirectories();
+void refreshOfflinePatchQueue().catch(error => {
+    const status = element('offline-patch-queue-status');
+    status.textContent = '读取离线补丁进度失败。' + (error instanceof Error ? error.message : String(error));
+    status.hidden = false;
+});

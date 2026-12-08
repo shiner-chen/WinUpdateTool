@@ -15,7 +15,6 @@ const directoryEditors = [
     { key: 'install', input: 'driver-install-path', notice: 'driver-install-status' },
     { key: 'download', input: 'driver-download-path', notice: 'driver-download-status' },
     { key: 'download', input: 'driver-packages-path', notice: 'driver-packages-status' },
-    { key: 'patches', input: 'patch-directory', notice: 'patch-directory-status' },
 ] as const;
 const editors = directoryEditors.map(({ key, input, notice }) => ({
     key,
@@ -23,6 +22,7 @@ const editors = directoryEditors.map(({ key, input, notice }) => ({
     button: element<HTMLButtonElement>('save-' + input),
     notice: element(notice),
 }));
+const patchDirectory = element<HTMLInputElement>('patch-directory');
 let savedDirectories = defaults;
 let busy = true;
 
@@ -38,6 +38,7 @@ function applyDirectories(values: Directories, changed?: DirectoryKey | 'all') {
         input.defaultValue = values[key];
         input.value = preserveDraft ? value : values[key];
     }
+    patchDirectory.value = values.patches;
     const previousDiagnostics = savedDirectories.diagnostics;
     savedDirectories = values;
     if (changed === 'all' || changed === 'diagnostics' || previousDiagnostics !== values.diagnostics) {

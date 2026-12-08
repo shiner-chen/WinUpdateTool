@@ -28,6 +28,7 @@ struct InstallRequest {
     update_ids: Vec<String>,
     #[serde(default)]
     auto_reboot: bool,
+    plan_run: Option<Value>,
 }
 
 fn all_patches() -> Vec<String> {
@@ -160,10 +161,35 @@ async fn install(
     lock: MaintenanceLock,
     events: web::Data<PatchEvents>,
 ) -> HttpResponse {
-    match body.into_inner().script() {
-        Ok((script, args)) => run_script_request(req, lock, script, args, None, Some(events.get_ref().clone()), None).await,
+    let mut request = body.into_inner();
+    let plan_run = request.plan_run.take().map(|value| value.to_string());
+    if plan_run.as_ref().is_some_and(|input| input.len() > 65_536) {
+        return HttpResponse::BadRequest().json(ApiResponse::<()>::err("执行计划运行记录过大"));
+    }
+    match request.script() {
+        Ok((script, mut args)) => {
+            if script == "patch/offline-patch.ps1" {
+                args.push("-TrackQueue".into());
+                if plan_run.is_some() { args.push("-PlanInput".into()); }
+            }
+            run_script_request(req, lock, script, args, None, Some(events.get_ref().clone()), plan_run).await
+        }
         Err(message) => HttpResponse::BadRequest().json(ApiResponse::<()>::err(message)),
     }
+}
+
+#[get("/patches/offline-queue")]
+async fn offline_queue(req: HttpRequest) -> HttpResponse {
+    if !is_local_request(&req) { return HttpResponse::Forbidden().finish(); }
+    let (status, response) = crate::api::script::run_script(
+        "patch/offline-patch.ps1", vec!["-QueueStatus".into()], Some(Duration::from_secs(20)), |_| {},
+    ).await;
+    HttpResponse::build(status).insert_header(("Cache-Control", "no-store")).json(response)
+}
+
+#[post("/patches/offline-queue")]
+async fn resume_offline_queue(req: HttpRequest, lock: MaintenanceLock, events: web::Data<PatchEvents>) -> HttpResponse {
+    run_script_request(req, lock, "patch/offline-patch.ps1", vec!["-ResumeQueue".into()], None, Some(events.get_ref().clone()), None).await
 }
 
 #[get("/patches/progress")]
@@ -251,7 +277,7 @@ async fn browse_directory(req: HttpRequest, body: web::Json<BrowseDirectoryReque
 pub fn configure(cfg: &mut web::ServiceConfig) {
     #[cfg(windows)]
     cfg.service(browse_directory);
-    cfg.service(available).service(installed).service(install).service(download).service(backup).service(progress);
+    cfg.service(available).service(installed).service(install).service(download).service(backup).service(progress).service(offline_queue).service(resume_offline_queue);
 }
 
 #[cfg(test)]

@@ -557,7 +557,7 @@
         .patch-download-progress { display: flex; align-items: center; gap: 12px; margin: 8px 0 12px; }
         .patch-download-progress[hidden] { display: none; }
         .patch-download-progress progress { flex: 1; min-width: 0; accent-color: var(--primary); }
-        #patch-download-percent { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+        #patch-download-percent, #offline-patch-progress-label { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 
         #operation-confirmation {
             width: min(420px, calc(100% - 32px));
@@ -1022,6 +1022,8 @@
                     <div class="card optimize-section">
                         <h3>🚀 一键优化</h3>
                         <p>按下方默认执行计划逐项运行。点击任务右侧的执行状态查看该任务日志。</p>
+                        <p class="patch-status" id="plan-patch-resume-status" role="status" hidden></p>
+                        <button class="btn btn-primary" id="resume-patch-plan" type="button" hidden>继续执行计划</button>
                         <button class="btn-optimize" id="start-optimization" data-action="optimize" disabled>开始优化</button>
 
                         <div id="progress-section" class="progress-section" style="display: none;">
@@ -1248,9 +1250,8 @@
                         <ul id="patch-list" class="patch-list"></ul>
                         <label for="patch-directory">补丁保存和离线安装目录</label>
                         <div class="patch-directory-picker">
-                            <input id="patch-directory" form="offline-patch-form" class="patch-directory" data-patch-control value="C:\WindowsPatches" required>
+                            <input id="patch-directory" class="patch-directory" data-patch-control value="C:\WindowsPatches" readonly>
                             <button class="btn btn-secondary" id="browse-patch-directory" data-patch-control type="button">浏览…</button>
-                            <button class="btn btn-secondary" id="save-patch-directory" type="button" disabled>保存目录</button>
                         </div>
                         <p id="patch-directory-status" role="status" hidden></p>
                         <div class="driver-actions" aria-label="所选补丁操作">
@@ -1263,7 +1264,13 @@
                         <div class="card-title">离线补丁</div>
                         <form id="offline-patch-form">
                             <p class="patch-status">安装上方目录中的 MSU、CAB 或已下载的补丁包。安装期间请保持维护工具打开。</p>
-                            <button class="btn btn-secondary" data-patch-control type="submit">安装离线补丁</button>
+                            <button class="btn btn-secondary" id="install-offline-patches" data-patch-control type="submit">安装离线补丁</button>
+                            <button class="btn btn-primary" id="resume-offline-patches" type="button" hidden>继续安装剩余补丁</button>
+                            <p class="patch-status" id="offline-patch-queue-status" role="status" hidden></p>
+                            <div class="patch-download-progress" id="offline-patch-progress-row" hidden>
+                                <progress id="offline-patch-progress" aria-label="离线补丁安装进度" max="100"></progress>
+                                <span id="offline-patch-progress-label" aria-hidden="true"></span>
+                            </div>
                         </form>
                     </div>
                     <div class="card">

@@ -5,6 +5,8 @@ import type { ApiResponse, LogLevel } from './shared.ts';
 import { refreshPowerStatus } from './power.ts';
 import { recordRun } from './settings.ts';
 import type { Run } from './settings.ts';
+import { offlinePatchWaitMessage, refreshOfflinePatchQueue } from './offline-patch-queue.ts';
+import type { OfflinePatchQueue, PlanOutcome, SavedPlanRun } from './offline-patch-queue.ts';
 
 type Log = (message: string, level: LogLevel) => void;
 type ReadTask = { query: string };
@@ -78,6 +80,39 @@ const startButton = element<HTMLButtonElement>('start-optimization');
 let running = false;
 let ready = false;
 let plan: readonly PlanEntry[] = [];
+let patchQueue: OfflinePatchQueue | null = null;
+let checkingPatchReboot = false;
+const resumePlan = element<HTMLButtonElement>('resume-patch-plan');
+const resumeStatus = element('plan-patch-resume-status');
+
+document.addEventListener('offline-patch-queue', event => {
+    patchQueue = (event as CustomEvent<OfflinePatchQueue | null>).detail;
+    updateRunControls();
+    if (patchQueue?.plan_run && !running) showSavedPlan(patchQueue.plan_run);
+});
+
+resumePlan.addEventListener('click', async () => {
+    const saved = patchQueue?.plan_run;
+    if (!saved || resumePlan.disabled) return;
+    if (!patchQueue?.waiting) {
+        await runTasks(saved.entries, planLog, '确认继续执行上次暂停的计划吗？', showProgress, saved);
+        return;
+    }
+    checkingPatchReboot = true;
+    updateRunControls();
+    resumeStatus.textContent = '正在重新检查 Windows 重启状态…';
+    let feedback = '';
+    try {
+        const queue = await refreshOfflinePatchQueue();
+        if (queue?.waiting) feedback = '检查完成。';
+    } catch (error) {
+        feedback = '检查重启状态失败。' + errorMessage(error) + ' ';
+    } finally {
+        checkingPatchReboot = false;
+        updateRunControls();
+    }
+    if (feedback) resumeStatus.textContent = feedback + resumeStatus.textContent;
+});
 
 type TaskState = 'pending' | 'running' | 'success' | 'error' | 'warning' | 'skipped';
 const stateLabels: Record<TaskState, string> = {
@@ -125,7 +160,19 @@ function setTaskState(view: PlanTaskView | undefined, state: TaskState, reason =
 }
 
 function updateRunControls() {
-    startButton.disabled = running || !ready || plan.length === 0;
+    const saved = patchQueue?.plan_run;
+    const needsQueue = !!patchQueue && plan.some(entry => entry.id === 'patch_install');
+    startButton.disabled = running || !ready || plan.length === 0 || !!saved || needsQueue;
+    resumePlan.disabled = running || checkingPatchReboot;
+    resumePlan.hidden = !saved;
+    resumePlan.textContent = patchQueue?.waiting ? '重新检查重启状态' : '继续执行计划';
+    resumeStatus.hidden = !saved && !needsQueue;
+    if (saved) {
+        const next = patchQueue?.waiting ? offlinePatchWaitMessage(patchQueue) : '可以继续上次暂停的执行计划。';
+        resumeStatus.textContent = next + ' 剩余 ' + (patchQueue?.remaining ?? 0) + ' 项补丁，' + (saved.entries.length - saved.index - 1) + ' 项计划任务。';
+    } else if (needsQueue) {
+        resumeStatus.textContent = '请先在「系统补丁」中继续上次暂停的离线安装。';
+    }
     document.dispatchEvent(new Event('task-running-changed'));
 }
 
@@ -133,6 +180,7 @@ export function setOptimizationPlan(entries: readonly PlanEntry[], loaded: boole
     plan = entries;
     ready = loaded;
     updateRunControls();
+    if (patchQueue?.plan_run && !running) showSavedPlan(patchQueue.plan_run);
 }
 
 function addLog(logContainer: HTMLElement, message: string, level: LogLevel = 'info', data?: unknown) {
@@ -159,6 +207,18 @@ function showProgress(message: string, completed: number, total: number) {
     element('progress-bar').style.width = percent;
 }
 
+function showSavedPlan(saved: SavedPlanRun) {
+    for (const { id, state, reason } of saved.outcomes) {
+        const view = planTaskViews.get(id);
+        if (!view) continue;
+        view.logs.replaceChildren();
+        addLog(view.logs, reason || stateLabels[state], state === 'skipped' ? 'warning' : state);
+        setTaskState(view, state, state === 'success' ? '' : reason);
+    }
+    const view = planTaskViews.get('patch_install');
+    if (view) setTaskState(view, 'warning', patchQueue?.waiting ? '补丁安装已暂停，等待重启。' : '补丁安装已暂停，可以继续。');
+}
+
 type Source = { status: string };
 type ResultData = {
     sources?: Source[];
@@ -166,6 +226,7 @@ type ResultData = {
     current_type?: string;
     no_packages?: boolean;
     skipped?: boolean;
+    paused?: boolean;
     need_reboot?: boolean;
     partial?: boolean;
     registry_success?: boolean;
@@ -186,7 +247,9 @@ async function runTask(task: ReadTask | WriteTask | DriverUpdateTask, log: Log):
         headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson' },
         body: JSON.stringify(body),
     });
-    const result = await readOperation<ResultData>(response, log);
+    const result = await readOperation<ResultData>(response, (message, level) => {
+        if (!message.startsWith('离线补丁安装进度 ')) log(message, level);
+    });
     return { ...result, success: response.ok && result.success };
 }
 
@@ -227,6 +290,7 @@ async function runTasks(
     logContainer: HTMLElement,
     confirmation: string,
     progress?: typeof showProgress,
+    saved?: SavedPlanRun,
 ) {
     if (running) return false;
     const changes = entries.filter(({ id }) => {
@@ -241,6 +305,7 @@ async function runTasks(
     if (progress) {
         element('progress-section').style.display = 'block';
         for (const view of planTaskViews.values()) setTaskState(view, 'pending');
+        if (saved) showSavedPlan(saved);
     }
     logContainer.replaceChildren();
     const run: Run = { source: progress ? 'default_plan' : 'selected_tasks', started_at: Date.now(), log: [] };
@@ -251,12 +316,17 @@ async function runTasks(
             run.log.push({ text: message.slice(0, 1500), level });
         }
     };
-    let succeeded = 0;
-    let failed = 0;
-    let warned = 0;
-    let skipped = 0;
+    const outcomes: PlanOutcome[] = [...(saved?.outcomes ?? [])];
+    let paused = false;
+    let finished = saved?.index ?? 0;
     try {
         for (const [index, { id, name }] of entries.entries()) {
+            if (index < finished) continue;
+            const finish = (state: PlanOutcome['state'], reason: string) => {
+                outcomes.push({ id, state, reason: reason.slice(0, 500) });
+                setTaskState(progress ? planTaskViews.get(id) : undefined, state, state === 'success' ? '' : reason);
+                finished = index + 1;
+            };
             progress?.('正在执行：' + name, index, entries.length);
             const task = findTask(id);
             const view = progress ? planTaskViews.get(id) : undefined;
@@ -266,18 +336,32 @@ async function runTasks(
             };
             setTaskState(view, 'running');
             if ('unavailable' in task) {
-                skipped++;
                 taskLog('已跳过。' + task.unavailable, 'warning');
-                setTaskState(view, 'skipped', task.unavailable);
+                finish('skipped', task.unavailable);
                 continue;
             }
             taskLog('正在执行');
             try {
-                const result = await runTask(task, taskLog);
+                const resumingPatch = saved && index === saved.index;
+                const result = resumingPatch
+                    ? await runTask({ method: 'POST', endpoint: 'patches/offline-queue', body: () => ({}) }, taskLog)
+                    : await runTask(id === 'patch_install' && progress && 'body' in task ? {
+                        ...task,
+                        body: async () => ({ ...await task.body(), plan_run: { entries, index, outcomes } }),
+                    } : task, taskLog);
+                if (id === 'patch_install' && (result.data?.paused || !result.success)) {
+                    const queue = await refreshOfflinePatchQueue();
+                    if (result.data?.paused || queue) {
+                        paused = true;
+                        taskLog(result.message, 'warning', result.data);
+                        setTaskState(view, 'warning', result.message);
+                        break;
+                    }
+                }
+                if (resumingPatch) await refreshOfflinePatchQueue();
                 if (result.success && (result.data?.skipped || (id === 'patch_install' && result.data?.no_packages))) {
-                    skipped++;
                     taskLog('已跳过。' + result.message, 'warning', result.data);
-                    setTaskState(view, 'skipped', result.message);
+                    finish('skipped', result.message);
                     continue;
                 }
                 // The dump-type query only requires the CrashControl setting. File inventory is supplementary.
@@ -294,13 +378,10 @@ async function runTasks(
                 if (!result.success || (sources?.length && unread.length === sources.length)) {
                     level = partial && !result.success ? 'warning' : 'error';
                     outcome = level === 'warning' ? '部分完成' : '错误';
-                } else if (unread.length || rebootRequired) {
+                } else if (unread.length || rebootRequired || data?.patches?.some(item => item.status === 'verify_after_reboot')) {
                     level = 'warning';
-                    outcome = unread.length ? '部分完成' : '需要重启';
+                    outcome = rebootRequired ? '需要重启' : unread.length ? '部分完成' : '重启后待确认';
                 }
-                if (level === 'success') succeeded++;
-                else if (level === 'warning') warned++;
-                else failed++;
                 const reboot = rebootRequired ? ' 请在方便时手动重启。' : '';
                 const errorCode = !result.success && result.error_code &&
                     ['enable_firewall', 'enable_automatic_updates', 'enable_defender'].includes(id)
@@ -308,17 +389,27 @@ async function runTasks(
                 const incompleteSources = unread.length ? '（' + unread.length + '/' + sources!.length + ' 个数据来源未完整读取）' : '';
                 const reason = result.message + incompleteSources + errorCode + reboot;
                 taskLog(outcome + '。' + reason, level, result.data);
-                setTaskState(view, level, level === 'success' ? '' : outcome + '。' + reason);
+                finish(level, outcome + '。' + reason);
             } catch (error) {
-                failed++;
                 const reason = errorMessage(error);
                 taskLog('错误。' + reason, 'error');
-                setTaskState(view, 'error', reason);
+                if (id === 'patch_install') {
+                    const queue = await refreshOfflinePatchQueue().catch(() => patchQueue);
+                    if (queue || saved) {
+                        paused = true;
+                        setTaskState(view, 'warning', reason);
+                        break;
+                    }
+                }
+                finish('error', reason);
             }
         }
-        const summary = '执行结束 · ' + succeeded + ' 项通过，' + warned + ' 项警告，' + failed + ' 项错误，' + skipped + ' 项跳过';
-        progress?.(summary, entries.length, entries.length);
-        log(summary, failed || warned || skipped ? 'warning' : 'success');
+        const counts = { success: 0, warning: 0, error: 0, skipped: 0 };
+        for (const { state } of outcomes) counts[state]++;
+        const summary = paused ? '执行已暂停。请查看离线补丁状态。'
+            : '执行结束 · ' + counts.success + ' 项通过，' + counts.warning + ' 项警告，' + counts.error + ' 项错误，' + counts.skipped + ' 项跳过';
+        progress?.(summary, finished, entries.length);
+        log(summary, paused || counts.error || counts.warning || counts.skipped ? 'warning' : 'success');
         try {
             await recordRun(run);
         } catch (error) {

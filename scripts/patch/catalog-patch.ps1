@@ -98,7 +98,8 @@ try {
                     $reboot = $reboot -or [bool]$data.reboot_required
                     $entry.packages = @($data.patches)
                     if ($result.success -and $entry.packages.Count) {
-                        $entry.status = if (@($entry.packages | Where-Object status -eq 'installed').Count) { 'installed' }
+                        $entry.status = if (@($entry.packages | Where-Object status -eq 'pending_reboot').Count) { 'pending_reboot' }
+                            elseif (@($entry.packages | Where-Object status -eq 'installed').Count) { 'installed' }
                             elseif (@($entry.packages | Where-Object status -eq 'already_installed').Count) { 'already_installed' }
                             else { 'not_applicable' }
                     }
@@ -115,7 +116,7 @@ try {
         $entry
     })
     $action = if ($Install) { '下载安装' } else { '下载' }
-    $finished = @($results | Where-Object status -in 'downloaded','installed','already_installed','not_applicable').Count
+    $finished = @($results | Where-Object status -in 'downloaded','installed','already_installed','not_applicable','pending_reboot').Count
     $data = @{patches=$results; reboot_required=$reboot}
     if ($finished -eq $ids.Count) {
         Write-JsonOutput -Success $true -Message "$action 完成，共 $finished 项。" -Data $data

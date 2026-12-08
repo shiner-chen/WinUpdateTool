@@ -14,13 +14,34 @@ function Get-OfflinePatchResult {
     param([long]$ExitCode)
     $code = '{0:X8}' -f ($ExitCode -band 4294967295L)
     $status = switch ($code) {
-        { $_ -in '00000000','00000BC2','00000669','00240005' } { 'installed' }
+        '00000000' { 'installed' }
+        { $_ -in '00000BC2','00000669','00240005','80242014' } { 'pending_reboot' }
         '00240006' { 'already_installed' }
         { $_ -in '80240017','800F081E' } { 'not_applicable' }
-        '80242014' { 'pending_reboot' }
         default { 'failed' }
     }
-    @{ status = $status; code = "0x$code"; reboot_required = $code -in '00000BC2','00000669','00240005','80242014' }
+    @{ status = $status; code = "0x$code"; reboot_required = $status -eq 'pending_reboot' }
+}
+
+function Test-PatchRebootPending {
+    param([string]$Kb, [datetime]$StartTime, [datetime]$EndTime)
+
+    # Event 4 records a package state change deferred until reboot. Match the target KB and this run.
+    $filter = @{
+        LogName = 'Setup'
+        ProviderName = 'Microsoft-Windows-Servicing'
+        Id = 4
+        StartTime = $StartTime
+        EndTime = $EndTime
+    }
+    $events = Get-WinEvent -FilterHashtable $filter -ErrorAction SilentlyContinue
+    foreach ($event in $events) {
+        $properties = $event.Properties
+        if ($properties.Count -ge 4 -and $properties[0].Value -eq $Kb -and $properties[3].Value -eq '0x0') {
+            return $true
+        }
+    }
+    return $false
 }
 
 function ConvertTo-PatchSummary {
@@ -37,7 +58,7 @@ function ConvertTo-PatchSummary {
 
 function Write-PatchInstallResult {
     param([object[]]$Results, [bool]$RebootRequired)
-    $unfinished = @($Results | Where-Object { $_.status -notin 'installed','already_installed','not_applicable' }).Count
+    $unfinished = @($Results | Where-Object { $_.status -notin 'installed','already_installed','not_applicable','pending_reboot','verify_after_reboot' }).Count
     $data = @{ patches = @($Results); reboot_required = $RebootRequired }
     if ($unfinished -gt 0) {
         Write-JsonError -ErrorCode 'PATCH_INSTALL_INCOMPLETE' -Message "$unfinished 项补丁未完成，请查看安装日志。" -Data $data
