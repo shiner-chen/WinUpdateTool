@@ -45,34 +45,35 @@ pub struct ScriptExecutor {
 impl ScriptExecutor {
     /// 默认脚本根目录：<项目根>/scripts
     pub fn new() -> Self {
-        let scripts_root = std::env::var_os("SCRIPTS_DIR")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| {
-                let exe_dir = std::env::current_exe()
-                    .ok()
-                    .and_then(|p| p.parent().map(Path::to_path_buf))
-                    .unwrap_or_else(|| PathBuf::from("."));
-                exe_dir
-                    .ancestors()
-                    .take(5)
-                    .map(|dir| dir.join("scripts"))
-                    .find(|dir| dir.is_dir())
-                    .or_else(|| {
-                        // Cargo can put debug executables outside the project with --target-dir.
-                        #[cfg(debug_assertions)]
-                        {
-                            let scripts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../scripts");
-                            if scripts.is_dir() {
-                                return Some(scripts);
-                            }
-                        }
-                        None
-                    })
-                    .unwrap_or_else(|| exe_dir.join("scripts"))
-            });
-        Self {
-            scripts_root,
+        match std::env::var_os("SCRIPTS_DIR") {
+            Some(directory) => Self { scripts_root: directory.into() },
+            None => Self::for_installation(),
         }
+    }
+
+    pub(crate) fn for_installation() -> Self {
+        let exe_dir = std::env::current_exe()
+            .ok()
+            .and_then(|path| path.parent().map(Path::to_path_buf));
+        let scripts_root = exe_dir.as_deref()
+            .into_iter()
+            .flat_map(Path::ancestors)
+            .take(5)
+            .map(|dir| dir.join("scripts"))
+            .find(|dir| dir.is_dir())
+            .or_else(|| {
+                // Cargo can put debug executables outside the project with --target-dir.
+                #[cfg(debug_assertions)]
+                {
+                    let scripts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../scripts");
+                    if scripts.is_dir() {
+                        return Some(scripts);
+                    }
+                }
+                None
+            })
+            .unwrap_or_else(|| exe_dir.unwrap_or_default().join("scripts"));
+        Self { scripts_root }
     }
 
     fn script_path(&self, script: &str) -> Result<PathBuf> {

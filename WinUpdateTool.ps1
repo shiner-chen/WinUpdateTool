@@ -1570,6 +1570,14 @@ WinUpdateTool 使用说明
         exit 0
     }
 
+    try {
+        . (Join-Path $ScriptDir 'scripts\common\hardware-platform.ps1')
+        Assert-SupportedHardware -ProductFile (Join-Path $ScriptDir '支持产品.psd1')
+    } catch {
+        Write-Host '本软件不支持该硬件平台，请与Alink售后团队联系。' -ForegroundColor Red
+        exit 1
+    }
+
     if ($SelectDrivers -and -not $ExportDrivers) {
         Write-Host '请将 -SelectDrivers 与 -ExportDrivers 一起使用。' -ForegroundColor Red
         exit 1

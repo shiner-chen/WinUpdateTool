@@ -56,6 +56,9 @@
                         <Component Id="AdminCheck" Guid="*">
                             <File Source="$(var.Payload)\scripts\common\admin-check.ps1" />
                         </Component>
+                        <Component Id="HardwarePlatform" Guid="*">
+                            <File Source="$(var.Payload)\scripts\common\hardware-platform.ps1" />
+                        </Component>
                         <Component Id="JsonOutput" Guid="*">
                             <File Source="$(var.Payload)\scripts\common\json-output.ps1" />
                         </Component>
@@ -136,6 +139,7 @@
             <ComponentRef Id="Logger" />
             <ComponentRef Id="AdminCheck" />
             <ComponentRef Id="JsonOutput" />
+            <ComponentRef Id="HardwarePlatform" />
             <ComponentRef Id="PowerPlan" />
             <ComponentRef Id="QueryStatus" />
             <ComponentRef Id="Rollback" />

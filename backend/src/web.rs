@@ -4,7 +4,7 @@ use tokio::sync::Mutex;
 use actix_cors::Cors;
 use actix_web::{middleware, web, App, HttpResponse, HttpServer};
 use tracing::info;
-use crate::{api, diagnostic};
+use crate::{api, diagnostic, hardware_platform};
 #[cfg(all(windows, feature = "desktop"))]
 use crate::desktop;
 use tracing_subscriber::{fmt, prelude::*, EnvFilter};
@@ -16,10 +16,24 @@ pub fn run() -> anyhow::Result<()> {
         .init();
 
     #[cfg(all(windows, feature = "desktop"))]
-    if !std::env::args_os().any(|argument| argument == "--serve") {
+    let show_window = !std::env::args_os().any(|argument| argument == "--serve");
+
+    if let Err(error) = hardware_platform::check() {
+        let message = hardware_platform::UNSUPPORTED_HARDWARE;
+        tracing::error!(%error, "硬件平台检测未通过");
+        #[cfg(all(windows, feature = "desktop"))]
+        if show_window {
+            desktop::show_startup_error(message);
+        }
+        anyhow::bail!(message);
+    }
+
+    #[cfg(all(windows, feature = "desktop"))]
+    if show_window {
         let result = desktop::run();
         if let Err(error) = &result {
-            desktop::show_startup_error(error);
+            tracing::error!(error = %format_args!("{error:#}"), "桌面程序启动失败");
+            desktop::show_startup_error("维护工具无法启动。请重新打开程序。如仍无法启动，请联系技术支持。");
         }
         return result;
     }

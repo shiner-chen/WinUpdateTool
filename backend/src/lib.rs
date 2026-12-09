@@ -23,3 +23,5 @@ mod services;
 
 #[cfg(any(feature = "web", feature = "cli"))]
 pub mod maintenance;
+#[cfg(any(feature = "web", all(windows, feature = "cli")))]
+pub mod hardware_platform;

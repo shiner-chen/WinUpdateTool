@@ -191,6 +191,14 @@ fn main() -> ExitCode {
             return Outcome::failure(2, "INVALID_ARGUMENT", error.to_string()).finish(json);
         }
     };
+    #[cfg(windows)]
+    if adlink_maintenance_tool::hardware_platform::check().is_err() {
+        return Outcome::failure(
+            4,
+            "UNSUPPORTED_HARDWARE",
+            adlink_maintenance_tool::hardware_platform::UNSUPPORTED_HARDWARE,
+        ).finish(cli.json);
+    }
     match cli.command {
         Command::Task(TaskCommand::List) => {
             Outcome::success("维护任务清单", maintenance::task_catalog()).finish(cli.json)
