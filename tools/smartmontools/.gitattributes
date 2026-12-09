@@ -1,0 +1,3 @@
+# Preserve upstream file bytes and published checksums.
+/COPYING -text
+/drivedb.h -text

@@ -5,6 +5,8 @@ use std::time::Duration;
 mod performance;
 #[cfg(any(windows, feature = "web"))]
 mod storage_health;
+#[cfg(windows)]
+mod smartctl;
 
 #[cfg(windows)]
 pub use performance::{sample as sample_resources, Sample as ResourceSample};
@@ -79,6 +81,8 @@ async fn enrich_hardware(data: &mut serde_json::Value) -> anyhow::Result<()> {
     {
         let input = std::mem::take(disks);
         *disks = tokio::task::spawn_blocking(move || storage_health::enrich_nvme(input)).await?;
+        #[cfg(windows)]
+        smartctl::enrich(disks).await;
     }
     if let Some(object) = data.as_object_mut() {
         object.insert(

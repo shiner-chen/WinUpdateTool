@@ -17,6 +17,9 @@
                 </Component>
                 <Component Id="AdlinkModels" Guid="*"><File Source="$(var.Payload)\支持产品.psd1" /></Component>
                 <Directory Id="WebView2" Name="WebView2" />
+                <Directory Id="Tools" Name="tools">
+                    <Directory Id="SmartmontoolsDirectory" Name="smartmontools" />
+                </Directory>
                 <Directory Id="Scripts" Name="scripts">
                     <Directory Id="DiagnosticScripts" Name="diagnostic">
                         <Component Id="DiagnosticCommon" Guid="*"><File Source="$(var.Payload)\scripts\diagnostic\collector-common.ps1" /></Component>
@@ -103,6 +106,7 @@
         <Feature Id="MaintenanceTool" Title="ADLINK Maintenance Tool" Level="1">
             <ComponentRef Id="Application" />
             <ComponentGroupRef Id="FixedWebView2" />
+            <ComponentGroupRef Id="Smartmontools" />
             <ComponentRef Id="AdlinkCatalog" />
             <ComponentRef Id="AdlinkDriverDownload" />
             <ComponentRef Id="AdlinkModels" />
@@ -145,6 +149,13 @@
         </Feature>
     </Package>
     <Fragment>
+        <ComponentGroup Id="Smartmontools" Directory="SmartmontoolsDirectory">
+            <Component Id="SmartctlExecutable" Guid="*"><File Source="$(var.Payload)\tools\smartmontools\smartctl.exe" /></Component>
+            <Component Id="SmartctlDatabase" Guid="*"><File Source="$(var.Payload)\tools\smartmontools\drivedb.h" /></Component>
+            <Component Id="SmartctlLicense" Guid="*"><File Source="$(var.Payload)\tools\smartmontools\COPYING" /></Component>
+            <Component Id="SmartctlSource" Guid="*"><File Source="$(var.Payload)\tools\smartmontools\smartmontools-7.5.tar.gz" /></Component>
+            <Component Id="SmartctlReleaseNotes" Guid="*"><File Source="$(var.Payload)\tools\smartmontools\README.md" /></Component>
+        </ComponentGroup>
         <ComponentGroup Id="FixedWebView2" Directory="WebView2">
             <Files Include="!(bindpath.WebView2)\**" />
         </ComponentGroup>

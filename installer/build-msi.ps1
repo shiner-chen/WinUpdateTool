@@ -31,6 +31,7 @@ try {
     $payload = Join-Path $workspace 'payload'
     New-Item -ItemType Directory -Path $payload | Out-Null
     Copy-Item -LiteralPath (Join-Path $repo 'scripts') -Destination $payload -Recurse
+    Copy-Item -LiteralPath (Join-Path $repo 'tools') -Destination $payload -Recurse
     Copy-Item -LiteralPath (Join-Path $repo '支持产品.psd1') -Destination $payload
 
     Push-Location -LiteralPath (Join-Path $repo 'frontend')

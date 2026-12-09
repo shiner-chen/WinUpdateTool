@@ -11,6 +11,7 @@ const historySeconds = 600;
 const units = { temperature: '°C', fan: 'RPM', voltage: 'V' };
 const statusLabels: Record<string, string> = {
     read: '接口有返回', unavailable: '不可用', denied: '权限不足', failed: '读取失败',
+    missing: '工具未随包提供', timeout: '读取超时',
 };
 const diskHealth: Record<string, string> = {
     healthy: 'Windows 报告健康', warning: 'Windows 报告警告', unhealthy: 'Windows 报告异常', unknown: '状态未知',
@@ -48,19 +49,34 @@ const diskMetrics = [
     ['temperature_c', '磁盘温度', '°C'],
     ['life_remaining_pct', '剩余寿命', '%'],
     ['power_on_hours', '通电时间', '小时'],
+    ['power_cycle_count', '通电次数', '次'],
+    ['unsafe_shutdowns', '异常断电', '次'],
+    ['spare_pct', '可用备用空间', '%'],
+    ['estimated_spare_pct', '估算可用备用空间', '%'],
+    ['spare_threshold_pct', '备用空间告警阈值', '%'],
     ['reallocated_sectors', '重映射扇区', '个'],
     ['pending_sectors', '待处理扇区', '个'],
     ['offline_uncorrectable_sectors', '离线不可校正扇区', '个'],
     ['media_errors', '介质错误', '次'],
+    ['retired_blocks', '已退役块', '个'],
+    ['grown_bad_blocks', '新增坏块', '个'],
+    ['program_failures', '闪存编程失败', '次'],
+    ['erase_failures', '闪存擦除失败', '次'],
+    ['reported_uncorrected', '已报告的不可校正错误', '次'],
+    ['interface_crc_errors', '接口 CRC 错误', '次'],
+    ['ata_errors', 'ATA 错误日志计数', '次'],
+    ['error_log_entries', 'NVMe 错误日志条数', '条'],
     ['read_uncorrected', '不可校正读取错误', '次'],
     ['write_uncorrected', '不可校正写入错误', '次'],
     ['bytes_read', '累计读取', '字节'],
     ['bytes_written', '累计写入', '字节'],
+    ['nand_bytes_written', '闪存累计写入', '字节'],
     ['predict_failure', 'SMART 预测故障', ''],
     ['critical_warning', 'NVMe SMART 警告位', ''],
 ];
 
 function DiskCard({ disk }: { disk: Disk }) {
+    const readings = diskMetrics.filter(([key]) => disk.metrics[key] !== undefined);
     return <article className="monitor-disk">
         <header>
             <div>
@@ -69,21 +85,22 @@ function DiskCard({ disk }: { disk: Disk }) {
             </div>
             <span className="monitor-disk-health">{diskHealth[disk.health] ?? diskHealth.unknown}</span>
         </header>
-        <dl className="monitor-readings">
-            {diskMetrics.map(([key, label, unit]) => {
+        {readings.length ? <dl className="monitor-readings">
+            {readings.map(([key, label, unit]) => {
                 const metric = disk.metrics[key];
+                if (!metric) return null;
                 return <div key={key}>
                     <dt>{label}</dt>
-                    <dd className={metric ? '' : 'monitor-muted'}
-                        title={metric && unit === '字节' ? String(metric.value) + ' 字节' : undefined}>
-                        {metric ? diskMetricValue(metric, unit) : '—'}
+                    <dd title={unit === '字节' ? String(metric.value) + ' 字节' : undefined}>
+                        {diskMetricValue(metric, unit)}
                     </dd>
-                    {metric && <small>{metric.source}</small>}
+                    <small>{metric.source}</small>
                 </div>;
             })}
-        </dl>
+        </dl> : <p className="monitor-empty">当前磁盘未提供可用的详细读数。</p>}
         <p className="monitor-muted">Windows 存储可靠性：{statusLabels[disk.storage_status] ?? '未知'}
             {disk.nvme_status && <> · NVMe SMART：{statusLabels[disk.nvme_status] ?? '未知'}</>}
+            {disk.smartctl_status && <> · smartctl：{statusLabels[disk.smartctl_status] ?? '未知'}</>}
         </p>
     </article>;
 }
@@ -285,7 +302,6 @@ function MonitorPage({ active }: { active: boolean }) {
             <section className="card monitor-panel">
                 <h3>存储健康</h3>
                 {snapshot.disks.length ? <>
-                    <p className="monitor-muted">— 表示当前磁盘或驱动未报告该指标。</p>
                     <div className="monitor-disks">{snapshot.disks.map(disk => <DiskCard key={disk.id} disk={disk} />)}</div>
                 </> : <p className="monitor-empty">当前未读取到物理磁盘。</p>}
             </section>

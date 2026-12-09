@@ -17,6 +17,7 @@ export type Disk = {
     health: string;
     storage_status: string;
     nvme_status?: string;
+    smartctl_status?: string;
     metrics: Record<string, Metric | undefined>;
 };
 

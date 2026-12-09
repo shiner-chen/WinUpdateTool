@@ -83,7 +83,7 @@ cargo build --release --locked --features desktop --target aarch64-pc-windows-ms
 cargo build --release --locked --features desktop --target x86_64-pc-windows-msvc
 ```
 
-默认可在 `backend/target/<Rust 目标>/release/adlink-maintenance-tool.exe` 找到 EXE。两种 MSVC 目标均静态链接 Visual C++ CRT。若直接分发 EXE，将项目根目录下的 `scripts/` 和 `支持产品.psd1` 与 EXE 放在同一目录。桌面窗口可使用系统 WebView2，也可将同架构的固定版运行时放到 EXE 同目录的 `WebView2/`，使 `WebView2/msedgewebview2.exe` 位于该目录根层。
+默认可在 `backend/target/<Rust 目标>/release/adlink-maintenance-tool.exe` 找到 EXE。两种 MSVC 目标均静态链接 Visual C++ CRT。若直接分发 EXE，将项目根目录下的 `scripts/`、`tools/` 和 `支持产品.psd1` 与 EXE 放在同一目录。存储健康通过随包的 `tools/smartmontools/` 补充 SMART 读数。部分磁盘需要以管理员身份运行才能访问 SMART。桌面窗口可使用系统 WebView2，也可将同架构的固定版运行时放到 EXE 同目录的 `WebView2/`，使 `WebView2/msedgewebview2.exe` 位于该目录根层。
 
 ### 运行测试
 
@@ -132,7 +132,7 @@ C:\Build\WebView2\
     └── msedgewebview2.exe
 ```
 
-从仓库根目录执行以下命令。将示例中的 WiX 路径和运行时目录改为实际位置。脚本会安装前端依赖、编译前端和 Tauri EXE，再将对应架构的 EXE、PowerShell 脚本、机型配置及 WebView2 打入 MSI。[打包脚本](installer/build-msi.ps1)
+从仓库根目录执行以下命令。将示例中的 WiX 路径和运行时目录改为实际位置。脚本会安装前端依赖、编译前端和 Tauri EXE，再将对应架构的 EXE、PowerShell 脚本、机型配置、smartmontools 及 WebView2 打入 MSI。[打包脚本](installer/build-msi.ps1)
 
 ```powershell
 .\installer\build-msi.ps1 -Architecture arm64,x64 `
