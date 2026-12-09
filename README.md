@@ -85,6 +85,12 @@ cargo build --release --locked --features desktop --target x86_64-pc-windows-msv
 
 默认可在 `backend/target/<Rust 目标>/release/adlink-maintenance-tool.exe` 找到 EXE。两种 MSVC 目标均静态链接 Visual C++ CRT。若直接分发 EXE，将项目根目录下的 `scripts/`、`tools/` 和 `支持产品.psd1` 与 EXE 放在同一目录。存储健康通过随包的 `tools/smartmontools/` 补充 SMART 读数。部分磁盘需要以管理员身份运行才能访问 SMART。桌面窗口可使用系统 WebView2，也可将同架构的固定版运行时放到 EXE 同目录的 `WebView2/`，使 `WebView2/msedgewebview2.exe` 位于该目录根层。
 
+### 生成 Windows x64 轻量便携包
+
+在仓库根目录运行 `./installer/build-portable.ps1`，生成 `dist/AdlinkMaintenanceTool-Portable-x64.zip`。可用 `-OutputDirectory` 指定输出目录。已有 x64 Release 桌面程序和 CLI 时，可加 `-SkipBuild` 复用。依赖均已缓存时，可用 `-Offline` 构建。
+
+完整解压后运行 `adlink-maintenance-tool.exe`。此包使用目标机上已安装的 Evergreen WebView2 Runtime。
+
 ### 运行测试
 
 生成前端产物后，从仓库根目录执行。Rust 测试使用当前构建机的目标架构。
