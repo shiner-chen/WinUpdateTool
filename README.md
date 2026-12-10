@@ -91,6 +91,17 @@ cargo build --release --locked --features desktop --target x86_64-pc-windows-msv
 
 完整解压后运行 `adlink-maintenance-tool.exe`。此包使用目标机上已安装的 Evergreen WebView2 Runtime。
 
+### 健康检查
+
+在侧栏打开「健康检查」，或运行 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\health\check.ps1`。CPU 温度采集使用独立传感器程序。构建 x64 组件需要 .NET 10 SDK。生成组件后将同一个目录传给便携包或 MSI 打包脚本的 `-SensorsDirectory`。常规检查只读，若随包提供官方 PawnIO 2.2.0 安装程序，页面会在缺少驱动时提供独立安装按钮。客户也可以从 PawnIO 官网获取安装器。随包传感器组件仅提供 x64 版本。采用 ARM64 或省略传感器组件的构建仍可运行其余检查。
+
+```powershell
+.\installer\build-sensors.ps1 -OutputDirectory .\backend\target\health-sensors-x64
+.\installer\build-portable.ps1 -SensorsDirectory .\backend\target\health-sensors-x64
+```
+
+`-PawnIoInstaller` 可接收官方 2.2.0 安装程序。构建脚本会核对哈希与 Authenticode 签名。用于客户分发时，按所用 PawnIO 安装程序的授权处理随包分发。
+
 ### 运行测试
 
 生成前端产物后，从仓库根目录执行。Rust 测试使用当前构建机的目标架构。

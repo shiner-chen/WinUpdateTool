@@ -3,7 +3,8 @@
 param(
     [string]$OutputDirectory,
     [switch]$SkipBuild,
-    [switch]$Offline
+    [switch]$Offline,
+    [string]$SensorsDirectory
 )
 
 Set-StrictMode -Version Latest
@@ -57,10 +58,23 @@ try {
     foreach ($file in $executables) {
         Copy-Item -LiteralPath (Join-Path $release $file) -Destination $payload
     }
-    foreach ($item in 'scripts', 'tools', '支持产品.psd1') {
+    foreach ($item in 'scripts', '支持产品.psd1') {
         Copy-Item -LiteralPath (Join-Path $repo $item) -Destination $payload -Recurse
     }
 
+    $toolsTarget = Join-Path $payload 'tools'
+    New-Item -ItemType Directory -Path $toolsTarget | Out-Null
+    Copy-Item -LiteralPath (Join-Path $repo 'tools/smartmontools') -Destination $toolsTarget -Recurse
+    if ($SensorsDirectory) {
+        $sensorTarget = Join-Path $payload 'tools/sensors'
+        New-Item -ItemType Directory -Path $sensorTarget | Out-Null
+        Copy-Item -LiteralPath (Join-Path $repo 'tools/sensors/licenses') -Destination $sensorTarget -Recurse
+        Copy-Item -LiteralPath (Join-Path $SensorsDirectory 'adlink-sensors.exe') -Destination $sensorTarget
+        $pawn = Join-Path $SensorsDirectory 'PawnIO_setup.exe'
+        if (Test-Path -LiteralPath $pawn -PathType Leaf) {
+            Copy-Item -LiteralPath $pawn -Destination $sensorTarget
+        }
+    }
     $instructions = @'
 ADLINK 工控机维护工具 Windows x64 便携版
 

@@ -19,6 +19,9 @@
                 <Directory Id="WebView2" Name="WebView2" />
                 <Directory Id="Tools" Name="tools">
                     <Directory Id="SmartmontoolsDirectory" Name="smartmontools" />
+                    <?ifdef Sensors ?>
+                    <Directory Id="SensorToolsDirectory" Name="sensors" />
+                    <?endif?>
                 </Directory>
                 <Directory Id="Scripts" Name="scripts">
                     <Directory Id="DiagnosticScripts" Name="diagnostic">
@@ -49,6 +52,7 @@
                         <Component Id="QueryInstalledPatches" Guid="*"><File Source="$(var.Payload)\scripts\patch\query-installed.ps1" /></Component>
                         <Component Id="PatchIdentity" Guid="*"><File Source="$(var.Payload)\scripts\patch\patch-identity.ps1" /></Component>
                     </Directory>
+                    <Directory Id="HealthScripts" Name="health" />
                     <Directory Id="Common" Name="common">
                         <Component Id="Logger" Guid="*">
                             <File Source="$(var.Payload)\scripts\common\logger.ps1" />
@@ -110,6 +114,10 @@
             <ComponentRef Id="Application" />
             <ComponentGroupRef Id="FixedWebView2" />
             <ComponentGroupRef Id="Smartmontools" />
+            <ComponentGroupRef Id="HealthChecks" />
+            <?ifdef Sensors ?>
+            <ComponentGroupRef Id="SensorTools" />
+            <?endif?>
             <ComponentRef Id="AdlinkCatalog" />
             <ComponentRef Id="AdlinkDriverDownload" />
             <ComponentRef Id="AdlinkModels" />
@@ -160,6 +168,18 @@
             <Component Id="SmartctlSource" Guid="*"><File Source="$(var.Payload)\tools\smartmontools\smartmontools-7.5.tar.gz" /></Component>
             <Component Id="SmartctlReleaseNotes" Guid="*"><File Source="$(var.Payload)\tools\smartmontools\README.md" /></Component>
         </ComponentGroup>
+        <ComponentGroup Id="HealthChecks" Directory="HealthScripts">
+            <Files Include="$(var.Payload)\scripts\health\*.ps1" />
+        </ComponentGroup>
+        <?ifdef Sensors ?>
+        <ComponentGroup Id="SensorTools" Directory="SensorToolsDirectory">
+            <Files Include="$(var.Payload)\tools\sensors\licenses\*.txt" />
+            <Component Id="HealthSensorHelper" Guid="*"><File Source="$(var.Sensors)\adlink-sensors.exe" /></Component>
+            <?ifdef IncludePawnIO?>
+            <Component Id="HealthSensorDriverInstaller" Guid="*"><File Source="$(var.Sensors)\PawnIO_setup.exe" /></Component>
+            <?endif?>
+        </ComponentGroup>
+        <?endif?>
         <ComponentGroup Id="FixedWebView2" Directory="WebView2">
             <Files Include="!(bindpath.WebView2)\**" />
         </ComponentGroup>

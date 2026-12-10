@@ -9,6 +9,7 @@ import { loadPatches, installSelectedPatches } from './patches.ts';
 import { loadDirectories, loadHistory, resetConfig, saveConfig } from './settings.ts';
 import { refreshOfflinePatchQueue } from './offline-patch-queue.ts';
 import './diagnostic/main.tsx';
+import './health/main.tsx';
 import { setMonitorActive } from './monitor/MonitorPage.tsx';
 
 const titles = {
@@ -19,6 +20,7 @@ const titles = {
     patches: '系统补丁',
     diagnostic: '故障诊断',
     monitor: '系统监测',
+    health: '健康检查',
     config: '高级配置',
 };
 
@@ -38,6 +40,7 @@ for (const item of navigation) {
             void refreshDashboard();
             void refreshPowerStatus();
         }
+        if (page === 'health') window.dispatchEvent(new Event('health-open'));
         if (page === 'diagnostic') window.dispatchEvent(new Event('diagnostic-open'));
     });
 }

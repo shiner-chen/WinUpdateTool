@@ -7,7 +7,8 @@ param(
     [Parameter(Mandatory=$true)]
     [string]$WebView2Root,
     [string]$OutputDirectory = (Join-Path $PSScriptRoot '..\dist'),
-    [switch]$Offline
+    [switch]$Offline,
+    [string]$SensorsDirectory
 )
 
 Set-StrictMode -Version Latest
@@ -29,9 +30,17 @@ try {
     $source = Join-Path $workspace 'MaintenanceTool.wxs'
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'MaintenanceTool.wxs') -Destination $source
     $payload = Join-Path $workspace 'payload'
+    if ($SensorsDirectory) { $SensorsDirectory = (Resolve-Path -LiteralPath $SensorsDirectory).ProviderPath }
     New-Item -ItemType Directory -Path $payload | Out-Null
     Copy-Item -LiteralPath (Join-Path $repo 'scripts') -Destination $payload -Recurse
-    Copy-Item -LiteralPath (Join-Path $repo 'tools') -Destination $payload -Recurse
+    $tools = Join-Path $payload 'tools'
+    New-Item -ItemType Directory -Path $tools | Out-Null
+    Copy-Item -LiteralPath (Join-Path $repo 'tools/smartmontools') -Destination $tools -Recurse
+    if ($SensorsDirectory) {
+        $sensorPayload = Join-Path $tools 'sensors'
+        New-Item -ItemType Directory -Path $sensorPayload | Out-Null
+        Copy-Item -LiteralPath (Join-Path $repo 'tools/sensors/licenses') -Destination $sensorPayload -Recurse
+    }
     Copy-Item -LiteralPath (Join-Path $repo '支持产品.psd1') -Destination $payload
 
     Push-Location -LiteralPath (Join-Path $repo 'frontend')
@@ -69,7 +78,14 @@ try {
         $msi = Join-Path $workspace $name
         Push-Location -LiteralPath $workspace
         try {
-            & $wixPath build -arch $arch -d "ProductVersion=$version" -d "Payload=$payload" -bindpath "WebView2=$runtime" -pdbtype none -o $msi $source
+            $wixArgs = @('build','-arch',$arch,'-d',"ProductVersion=$version",'-d',"Payload=$payload",'-bindpath',"WebView2=$runtime",'-pdbtype','none','-o',$msi)
+            if ($SensorsDirectory -and $arch -eq 'x64') {
+                $wixArgs += @('-d',"Sensors=$SensorsDirectory")
+                if (Test-Path -LiteralPath (Join-Path $SensorsDirectory 'PawnIO_setup.exe') -PathType Leaf) {
+                    $wixArgs += @('-d','IncludePawnIO=1')
+                }
+            }
+            & $wixPath @wixArgs $source
             if ($LASTEXITCODE -ne 0) { throw "WiX build failed for $arch ($LASTEXITCODE)." }
         }
         finally {

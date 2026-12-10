@@ -117,6 +117,7 @@ fn configure_routes(cfg: &mut web::ServiceConfig) {
             .configure(api::patches::configure)
             .configure(api::system::configure)
             .configure(api::diagnostic::configure)
+            .configure(api::health::configure)
             .configure(api::plan::configure)
             .configure(api::settings::configure),
     );

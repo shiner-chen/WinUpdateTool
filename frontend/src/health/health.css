@@ -1,0 +1,19 @@
+.health-view { display: grid; gap: 1rem; }
+.health-view .card { margin: 0; }
+.health-toolbar, .health-summary, .health-totals, .health-report-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
+.health-report-controls { margin-inline-start: auto; }
+.health-totals { list-style: none; padding: 0; margin: .75rem 0 0; }
+.health-totals li { border: 1px solid currentColor; border-radius: .35rem; padding: .2rem .55rem; }
+.health-view progress { width: 100%; margin-top: .6rem; }
+.health-check { border-bottom: 1px solid #e2e8f0; padding: .65rem 0; }
+.health-check:last-child { border-bottom: 0; }
+.health-check summary { cursor: pointer; }
+.health-check summary span { margin-inline-start: .75rem; }
+.health-view [data-status='error'] { color: #b42318; }
+.health-view [data-status='warning'] { color: #995700; }
+.health-view [data-status='pass'] { color: #18734b; }
+.health-view [data-status='unknown'] { color: #56617a; }
+.health-evidence { margin: .5rem 0; }
+.health-evidence > div { display: grid; grid-template-columns: minmax(8rem, auto) 1fr; gap: .55rem; margin-bottom: .2rem; }
+.health-evidence dd { margin: 0; overflow-wrap: anywhere; }
+.health-notice { padding: .6rem .75rem; }
