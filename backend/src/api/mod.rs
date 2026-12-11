@@ -7,3 +7,5 @@ pub mod system;
 mod script;
 pub mod plan;
 pub mod settings;
+pub(crate) mod monitor;
+pub(crate) mod stress;

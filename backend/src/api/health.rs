@@ -151,6 +151,42 @@ async fn report(
         .body(content.to_owned())
 }
 
+#[post("/health/report/{run_id}/export")]
+async fn export_report(
+    req: HttpRequest,
+    id: web::Path<Uuid>,
+    options: web::Json<ReportOptions>,
+) -> HttpResponse {
+    let format = options.format.as_str();
+    if !matches!(format, "html" | "txt" | "json") {
+        return HttpResponse::BadRequest().json(ApiResponse::<()>::err("报告格式无效"));
+    }
+    report_action(
+        req,
+        vec![
+            "-RunId".into(),
+            id.to_string(),
+            "-Format".into(),
+            format.into(),
+            "-Save".into(),
+        ],
+    )
+    .await
+}
+
+#[post("/health/open-report-directory")]
+async fn open_report_directory(req: HttpRequest) -> HttpResponse {
+    report_action(req, vec!["-OpenDirectory".into()]).await
+}
+
+async fn report_action(req: HttpRequest, args: Vec<String>) -> HttpResponse {
+    if !is_local_request(&req) || !req.headers().contains_key("origin") {
+        return HttpResponse::Forbidden().json(ApiResponse::<()>::err("报告操作只接受本机界面的请求"));
+    }
+    let (status, result) = run_script("health/export.ps1", args, Some(Duration::from_secs(15)), |_| {}).await;
+    HttpResponse::build(status).json(result)
+}
+
 pub fn configure(cfg: &mut web::ServiceConfig) {
     cfg.service(start)
         .service(current)
@@ -158,5 +194,7 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
         .service(set_settings)
         .service(sensors)
         .service(install)
-        .service(report);
+        .service(report)
+        .service(export_report)
+        .service(open_report_directory);
 }

@@ -9,7 +9,55 @@ mod storage_health;
 mod smartctl;
 
 #[cfg(windows)]
-pub use performance::{sample as sample_resources, Sample as ResourceSample};
+use crate::services::monitor_process::MonitorProcess;
+
+#[cfg(windows)]
+#[derive(Default)]
+pub struct ResourceMonitor {
+    process: MonitorProcess,
+}
+
+#[cfg(windows)]
+impl ResourceMonitor {
+    pub async fn sample(&self) -> anyhow::Result<serde_json::Value> {
+        resource_sample(&self.process).await
+    }
+
+    pub async fn shutdown(&self) {
+        self.process.shutdown().await;
+    }
+}
+
+#[cfg(windows)]
+pub(crate) async fn resource_sample(process: &MonitorProcess) -> anyhow::Result<serde_json::Value> {
+    if crate::services::monitor_process::sensor_available() {
+        let reply = process.request("resources", serde_json::json!({})).await?;
+        if !reply.ok {
+            anyhow::bail!("{}", reply.message());
+        }
+        return reply.data.filter(|value| !value.is_null()).ok_or_else(|| anyhow::anyhow!("资源计数器正在预热"));
+    }
+    // Packages without the optional collector still support the original resource APIs.
+    let sample = tokio::task::spawn_blocking(performance::sample).await?;
+    Ok(serde_json::to_value(sample)?)
+}
+
+#[cfg(windows)]
+pub(crate) async fn storage_sample(process: &MonitorProcess) -> anyhow::Result<serde_json::Value> {
+    let collect = async {
+        loop {
+            let reply = process.request("storage", serde_json::json!({"wait": false})).await?;
+            if !reply.ok {
+                anyhow::bail!("{}", reply.message());
+            }
+            if let Some(data) = reply.data.filter(|value| !value.is_null()) {
+                return Ok(data);
+            }
+            tokio::time::sleep(Duration::from_millis(300)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(48), collect).await?
+}
 
 #[cfg(any(windows, feature = "web"))]
 pub use crate::models::response::ScriptResult;
@@ -95,6 +143,19 @@ async fn enrich_hardware(data: &mut serde_json::Value) -> anyhow::Result<()> {
 
 #[cfg(any(feature = "web", all(windows, feature = "cli")))]
 pub async fn query(query: Query, log: impl FnMut(String)) -> anyhow::Result<ScriptResult> {
+    #[cfg(windows)]
+    if matches!(query, Query::HardwareMonitor) && crate::services::monitor_process::sensor_available() {
+        let process = MonitorProcess::default();
+        let result = storage_sample(&process).await;
+        process.shutdown().await;
+        return result.map(|data| ScriptResult {
+            success: true, message: "系统监测已采集".into(), data, timestamp: String::new(), error_code: None,
+        });
+    }
+    legacy_query(query, log).await
+}
+
+pub(crate) async fn legacy_query(query: Query, log: impl FnMut(String)) -> anyhow::Result<ScriptResult> {
     let (script, args, timeout) = query.script();
     let mut result = execute_script(script, &args, timeout, None, log).await?;
     if result.success && matches!(query, Query::HardwareMonitor) {

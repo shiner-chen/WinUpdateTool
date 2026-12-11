@@ -1,11 +1,22 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using LibreHardwareMonitor.Hardware;
+using Adlink.Sensors.Monitoring;
+
+if (args is ["monitor"]) return await Protocol.RunAsync();
+if (args is ["storage-health"]) return await StorageDetails.RunHealthAsync();
 
 if (args is not ["sample-cpu"] && args is not ["read"])
 {
-    Console.Error.WriteLine("Usage: adlink-sensors read|sample-cpu");
+    Console.Error.WriteLine("Usage: adlink-sensors read|sample-cpu|monitor|storage-health");
     return 2;
+}
+
+using var hardwareAccess = new HardwareAccess(TimeSpan.FromSeconds(7));
+if (!hardwareAccess.Acquired)
+{
+    Console.Error.WriteLine("Timed out waiting for the hardware sampler.");
+    return 1;
 }
 
 var computer = new Computer { IsCpuEnabled = true };

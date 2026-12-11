@@ -89,7 +89,15 @@ cargo build --release --locked --features desktop --target x86_64-pc-windows-msv
 
 在仓库根目录运行 `./installer/build-portable.ps1`，生成 `dist/AdlinkMaintenanceTool-Portable-x64.zip`。可用 `-OutputDirectory` 指定输出目录。已有 x64 Release 桌面程序和 CLI 时，可加 `-SkipBuild` 复用。依赖均已缓存时，可用 `-Offline` 构建。
 
-完整解压后运行 `adlink-maintenance-tool.exe`。此包使用目标机上已安装的 Evergreen WebView2 Runtime。
+完整解压后运行 `adlink-maintenance-tool.exe`。默认使用目标机上已安装的 Evergreen WebView2 Runtime。
+
+要在便携包中附带运行时，将已解压的 x64 WebView2 目录传给 `-WebView2Directory`。加上 `-TrimWebView2Locales` 时，包内仅保留简体中文、繁体中文、美式英语和英式英语的语言资源。打包脚本保留输入目录和原始压缩包。微软的固定版本分发说明以完整 CAB 内容为准，裁剪包应在目标 Windows 环境验证。Windows 10 的运行时目录权限命令见包内使用说明。
+
+```powershell
+.\installer\build-portable.ps1 -WebView2Directory 'C:\Build\WebView2' -TrimWebView2Locales
+```
+
+便携 ZIP 与 MSI 均按 `tools/manifest.json` 的目标平台选择第三方工具，并校验文件 SHA-256。`-PresentMonExecutable` 只适用于包含 x64 传感器组件的构建。包内 `tools/manifest.json` 列出此次实际分发的第三方工具。目录和 Linux 扩展约定见[跨平台工具管理](docs/superpowers/specs/2026-12-10-cross-platform-tools-design.md)。
 
 ### 健康检查
 

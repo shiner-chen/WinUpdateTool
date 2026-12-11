@@ -1,0 +1,185 @@
+{
+  "version": 1,
+  "components": [
+    {
+      "id": "smartctl",
+      "capabilities": [
+        "storage.smart"
+      ],
+      "artifacts": [
+        {
+          "rid": "win-x86",
+          "package_targets": [
+            "win-x64",
+            "win-arm64"
+          ],
+          "distribution": "required",
+          "version": "7.5",
+          "source": "https://github.com/smartmontools/smartmontools/releases/tag/RELEASE_7_5",
+          "license": "GPL-2.0",
+          "entrypoint": "smartmontools/smartctl.exe",
+          "files": [
+            {
+              "path": "smartmontools/smartctl.exe",
+              "sha256": "3084b7b54252cfaa9b1e50c3b4f555d84185ba12c82ebb0ebc0443102b573d12"
+            },
+            {
+              "path": "smartmontools/drivedb.h",
+              "sha256": "dd39c6a520d38895da61923fe26fe7c9c5eb3f42325f2e4477a06ed7a61966d0"
+            },
+            {
+              "path": "smartmontools/COPYING",
+              "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643"
+            },
+            {
+              "path": "smartmontools/smartmontools-7.5.tar.gz",
+              "sha256": "690b83ca331378da9ea0d9d61008c4b22dde391387b9bbad7f29387f2595f76e"
+            },
+            {
+              "path": "smartmontools/README.md",
+              "sha256": "8558bccd702613c232b7ac07bbe10d3ad76a87cbf8409d7625dc631c49607cf4"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "presentmon",
+      "capabilities": [
+        "graphics.fps"
+      ],
+      "artifacts": [
+        {
+          "rid": "win-x64",
+          "package_targets": [
+            "win-x64"
+          ],
+          "distribution": "optional",
+          "version": "2.3.1",
+          "source": "https://github.com/GameTechDev/PresentMon/releases/download/v2.3.1/PresentMon-2.3.1-x64.exe",
+          "license": "MIT",
+          "entrypoint": "presentmon/PresentMon.exe",
+          "files": [
+            {
+              "path": "presentmon/PresentMon.exe",
+              "sha256": "364e5d98d4d134bd54dd25c22ed2ca2f4883f8bc3ed6502bee0c151e3436d30c",
+              "input": true
+            },
+            {
+              "path": "presentmon/LICENSE.txt",
+              "sha256": "4c949341b1893c8c6ad82f7fb4eedf622cd1fd9c22a9af8f19b2dac19d1947b6"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pawnio-installer",
+      "capabilities": [
+        "sensors.driver.install"
+      ],
+      "artifacts": [
+        {
+          "rid": "win-x64",
+          "package_targets": [
+            "win-x64"
+          ],
+          "distribution": "optional",
+          "version": "2.2.0",
+          "source": "https://github.com/namazso/PawnIO.Setup/releases/tag/2.2.0",
+          "license": "MIT",
+          "entrypoint": "sensors/PawnIO_setup.exe",
+          "files": [
+            {
+              "path": "sensors/PawnIO_setup.exe",
+              "sha256": "1F519A22E47187F70A1379A48CA604981C4FCF694F4E65B734AAA74A9FBA3032",
+              "input": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stresslab-engine",
+      "capabilities": [
+        "stress.cpu",
+        "stress.cache",
+        "stress.ram",
+        "stress.fma"
+      ],
+      "artifacts": [
+        {
+          "rid": "win-x64",
+          "package_targets": [
+            "win-x64"
+          ],
+          "distribution": "validation",
+          "version": "0.2.2",
+          "source": "StressLab v13.4 SourceForge release, assets\\stresslab-engine.exe",
+          "license": "StressLab LICENSE and THIRD_PARTY_LICENSES",
+          "entrypoint": "stresslab/win-x64/stresslab-engine.exe",
+          "files": [
+            {
+              "path": "stresslab/win-x64/stresslab-engine.exe",
+              "sha256": "8BCBF95336242C169D27FCC3D56B43C407A6997C1E144A8C6B946693C3F3C2C6",
+              "input": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gpu-power-helper",
+      "capabilities": [
+        "stress.gpu.dx12",
+        "stress.gpu.vulkan"
+      ],
+      "artifacts": [
+        {
+          "rid": "win-x64",
+          "package_targets": [
+            "win-x64"
+          ],
+          "distribution": "validation",
+          "version": "StressLab v13.4 bundle",
+          "source": "StressLab v13.4 SourceForge release, assets\\gpu_power_helper.exe",
+          "license": "StressLab LICENSE and THIRD_PARTY_LICENSES",
+          "entrypoint": "stresslab/win-x64/gpu_power_helper.exe",
+          "files": [
+            {
+              "path": "stresslab/win-x64/gpu_power_helper.exe",
+              "sha256": "912B9045174510DAE40C188676C74112BF0DB824DDAE462CD581367CFB7B6D16",
+              "input": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "memtest-vulkan",
+      "capabilities": [
+        "stress.vram"
+      ],
+      "artifacts": [
+        {
+          "rid": "win-x64",
+          "package_targets": [
+            "win-x64"
+          ],
+          "distribution": "validation",
+          "version": "0.5.0",
+          "source": "StressLab v13.4 SourceForge release, assets\\memtest_vulkan_v0.5.0.exe",
+          "license": "memtest_vulkan zlib license in StressLab THIRD_PARTY_LICENSES",
+          "entrypoint": "memtest-vulkan/win-x64/memtest_vulkan_v0.5.0.exe",
+          "files": [
+            {
+              "path": "memtest-vulkan/win-x64/memtest_vulkan_v0.5.0.exe",
+              "sha256": "09E67704210762AE8D8AD70FE6D71275EEFBE815CC2C0658CD5AFC8E231D0DF6",
+              "input": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

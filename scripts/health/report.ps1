@@ -16,9 +16,13 @@
     "<!doctype html><html lang='zh-CN'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>ADLINK 健康检查报告</title><style>body{font:16px system-ui,sans-serif;color:#182032;background:#f4f6f8;margin:2rem}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;padding:1.5rem;border:1px solid #dde3ec;line-height:1.5}</style><main><pre>$escaped</pre></main></html>"
 }
 
+function Get-HealthReportDirectory {
+    if ($env:ADLINK_HEALTH_REPORT_DIR) { return [IO.Path]::GetFullPath($env:ADLINK_HEALTH_REPORT_DIR) }
+    Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'ADLINK Maintenance Tool\Health Reports'
+}
+
 function Save-HealthReports($snapshot) {
-    $directory = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'ADLINK Maintenance Tool\Health Reports'
-    New-Item -ItemType Directory -Path $directory -Force | Out-Null
+    $directory = [IO.Directory]::CreateDirectory((Get-HealthReportDirectory)).FullName
     $timestamp = Get-Date -Format 'yyyyMMdd-HHmmss'
     foreach ($format in 'html','txt','json') {
         $path = Join-Path $directory ('Health-{0}-{1}.{2}' -f $timestamp,$snapshot.run_id,$format)

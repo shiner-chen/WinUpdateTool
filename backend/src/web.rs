@@ -4,7 +4,7 @@ use tokio::sync::Mutex;
 use actix_cors::Cors;
 use actix_web::{middleware, web, App, HttpResponse, HttpServer};
 use tracing::info;
-use crate::{api, diagnostic, hardware_platform};
+use crate::{api, diagnostic, hardware_platform, services::monitor_process::MonitorProcess};
 #[cfg(all(windows, feature = "desktop"))]
 use crate::desktop;
 use tracing_subscriber::{fmt, prelude::*, EnvFilter};
@@ -41,7 +41,12 @@ pub fn run() -> anyhow::Result<()> {
     actix_web::rt::System::new().block_on(async {
         let listener = TcpListener::bind(("127.0.0.1", 3000))
             .map_err(|error| anyhow::anyhow!("无法监听 http://127.0.0.1:3000/：{error}"))?;
-        start_server(listener, Arc::new(Mutex::new(())), true)?.await?;
+        let monitor = Arc::new(MonitorProcess::default());
+        let stress = Arc::new(api::stress::StressProcess::new(listener.local_addr()?.port()));
+        let result = start_server(listener, Arc::new(Mutex::new(())), monitor.clone(), stress.clone(), true)?.await;
+        stress.shutdown().await;
+        monitor.shutdown().await;
+        result?;
         Ok(())
     })
 }
@@ -49,6 +54,8 @@ pub fn run() -> anyhow::Result<()> {
 pub(crate) fn start_server(
     listener: TcpListener,
     power_lock: Arc<Mutex<()>>,
+    monitor: Arc<MonitorProcess>,
+    stress: Arc<api::stress::StressProcess>,
     use_signals: bool,
 ) -> std::io::Result<actix_web::dev::Server> {
     let address = listener.local_addr()?;
@@ -56,6 +63,8 @@ pub(crate) fn start_server(
     let patch_events = web::Data::new(tokio::sync::broadcast::channel::<serde_json::Value>(128).0);
     let scans = web::Data::new(diagnostic::scans::ScanStore::default());
     let power_lock = web::Data::from(power_lock);
+    let monitor = web::Data::from(monitor);
+    let stress = web::Data::from(stress);
     let server = HttpServer::new(move || {
         let cors = Cors::default()
             .allow_any_origin()
@@ -64,6 +73,8 @@ pub(crate) fn start_server(
 
         App::new()
             .app_data(power_lock.clone())
+            .app_data(monitor.clone())
+            .app_data(stress.clone())
             .app_data(port.clone())
             .app_data(scans.clone())
             .app_data(patch_events.clone())
@@ -85,6 +96,16 @@ async fn index() -> HttpResponse {
         .body(include_str!("../../frontend/index.html"))
 }
 
+async fn monitor_overlay() -> HttpResponse {
+    HttpResponse::Ok().content_type("text/html; charset=utf-8").body(
+        include_str!("../../frontend/index.html").replacen(
+            "<body>",
+            "<body class=\"monitor-overlay-document\"><div id=\"monitor-overlay-root\"></div>",
+            1,
+        ),
+    )
+}
+
 async fn app_js() -> HttpResponse {
     HttpResponse::Ok().content_type("text/javascript; charset=utf-8")
         .body(include_bytes!("../../frontend/dist/app.js").as_slice())
@@ -102,7 +123,8 @@ async fn adlink_logo() -> HttpResponse {
 }
 
 fn configure_routes(cfg: &mut web::ServiceConfig) {
-    cfg.route("/assets/app.js", web::get().to(app_js))
+    cfg.route("/monitor-overlay", web::get().to(monitor_overlay))
+        .route("/assets/app.js", web::get().to(app_js))
         .route("/assets/app.css", web::get().to(app_css))
         .route("/assets/adlink-logo.png", web::get().to(adlink_logo));
     cfg.service(
@@ -116,6 +138,8 @@ fn configure_routes(cfg: &mut web::ServiceConfig) {
             .configure(api::power::configure)
             .configure(api::patches::configure)
             .configure(api::system::configure)
+            .configure(api::monitor::configure)
+            .configure(api::stress::configure)
             .configure(api::diagnostic::configure)
             .configure(api::health::configure)
             .configure(api::plan::configure)

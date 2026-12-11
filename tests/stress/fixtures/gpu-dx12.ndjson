@@ -1,0 +1,6 @@
+{"event":"device","api":"dx12","mode":"game","name":"Intel(R) UHD Graphics 730","rt":false,"rt_note":"no DXR tier 1.1 (inline ray tracing)","async_compute":"separate compute queue","adapter":"matched by LUID","res":"2560x1440","grid":1024}
+{"event":"info","api":"dx12","msg":"no ray tracing (no DXR tier 1.1 (inline ray tracing)): the compute queue runs the FP32/memory load instead"}
+{"event":"status","api":"dx12","mode":"game","elapsed_s":1.0,"fps":1.0,"layers":4,"dispatch_per_s":3.9,"compute":"fp32+memory","checks":0,"errors":0,"raster_checks":0,"compute_checks":0,"rt_checks":0,"raster_errors":0,"compute_errors":0,"rt_errors":0}
+{"event":"status","api":"dx12","mode":"game","elapsed_s":2.0,"fps":2.0,"layers":4,"dispatch_per_s":2.0,"compute":"fp32+memory","checks":0,"errors":0,"raster_checks":0,"compute_checks":0,"rt_checks":0,"raster_errors":0,"compute_errors":0,"rt_errors":0}
+{"event":"status","api":"dx12","mode":"game","elapsed_s":3.0,"fps":1.0,"layers":4,"dispatch_per_s":1.0,"compute":"fp32+memory","checks":0,"errors":0,"raster_checks":0,"compute_checks":0,"rt_checks":0,"raster_errors":0,"compute_errors":0,"rt_errors":0}
+{"event":"device_lost","api":"dx12","msg":"the GPU stopped responding"}

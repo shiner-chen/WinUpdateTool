@@ -18,7 +18,11 @@
                 <Component Id="AdlinkModels" Guid="*"><File Source="$(var.Payload)\支持产品.psd1" /></Component>
                 <Directory Id="WebView2" Name="WebView2" />
                 <Directory Id="Tools" Name="tools">
+                    <Component Id="ToolsManifest" Guid="*"><File Source="$(var.ToolsPayload)\manifest.json" /></Component>
                     <Directory Id="SmartmontoolsDirectory" Name="smartmontools" />
+                    <?ifdef IncludePresentMon?>
+                    <Directory Id="PresentMonDirectory" Name="presentmon" />
+                    <?endif?>
                     <?ifdef Sensors ?>
                     <Directory Id="SensorToolsDirectory" Name="sensors" />
                     <?endif?>
@@ -113,7 +117,11 @@
         <Feature Id="MaintenanceTool" Title="ADLINK Maintenance Tool" Level="1">
             <ComponentRef Id="Application" />
             <ComponentGroupRef Id="FixedWebView2" />
+            <ComponentRef Id="ToolsManifest" />
             <ComponentGroupRef Id="Smartmontools" />
+            <?ifdef IncludePresentMon?>
+            <ComponentGroupRef Id="PresentMonPlugin" />
+            <?endif?>
             <ComponentGroupRef Id="HealthChecks" />
             <?ifdef Sensors ?>
             <ComponentGroupRef Id="SensorTools" />
@@ -162,12 +170,17 @@
     </Package>
     <Fragment>
         <ComponentGroup Id="Smartmontools" Directory="SmartmontoolsDirectory">
-            <Component Id="SmartctlExecutable" Guid="*"><File Source="$(var.Payload)\tools\smartmontools\smartctl.exe" /></Component>
-            <Component Id="SmartctlDatabase" Guid="*"><File Source="$(var.Payload)\tools\smartmontools\drivedb.h" /></Component>
-            <Component Id="SmartctlLicense" Guid="*"><File Source="$(var.Payload)\tools\smartmontools\COPYING" /></Component>
-            <Component Id="SmartctlSource" Guid="*"><File Source="$(var.Payload)\tools\smartmontools\smartmontools-7.5.tar.gz" /></Component>
-            <Component Id="SmartctlReleaseNotes" Guid="*"><File Source="$(var.Payload)\tools\smartmontools\README.md" /></Component>
+            <Component Id="SmartctlExecutable" Guid="*"><File Source="$(var.ToolsPayload)\smartmontools\smartctl.exe" /></Component>
+            <Component Id="SmartctlDatabase" Guid="*"><File Source="$(var.ToolsPayload)\smartmontools\drivedb.h" /></Component>
+            <Component Id="SmartctlLicense" Guid="*"><File Source="$(var.ToolsPayload)\smartmontools\COPYING" /></Component>
+            <Component Id="SmartctlSource" Guid="*"><File Source="$(var.ToolsPayload)\smartmontools\smartmontools-7.5.tar.gz" /></Component>
+            <Component Id="SmartctlReleaseNotes" Guid="*"><File Source="$(var.ToolsPayload)\smartmontools\README.md" /></Component>
         </ComponentGroup>
+        <?ifdef IncludePresentMon?>
+        <ComponentGroup Id="PresentMonPlugin" Directory="PresentMonDirectory">
+            <Files Include="$(var.ToolsPayload)\presentmon\*" />
+        </ComponentGroup>
+        <?endif?>
         <ComponentGroup Id="HealthChecks" Directory="HealthScripts">
             <Files Include="$(var.Payload)\scripts\health\*.ps1" />
         </ComponentGroup>
@@ -176,7 +189,7 @@
             <Files Include="$(var.Payload)\tools\sensors\licenses\*.txt" />
             <Component Id="HealthSensorHelper" Guid="*"><File Source="$(var.Sensors)\adlink-sensors.exe" /></Component>
             <?ifdef IncludePawnIO?>
-            <Component Id="HealthSensorDriverInstaller" Guid="*"><File Source="$(var.Sensors)\PawnIO_setup.exe" /></Component>
+            <Component Id="HealthSensorDriverInstaller" Guid="*"><File Source="$(var.ToolsPayload)\sensors\PawnIO_setup.exe" /></Component>
             <?endif?>
         </ComponentGroup>
         <?endif?>

@@ -1,4 +1,5 @@
 ﻿#Requires -Version 5.1
+param([switch]$MonitorSampler, [switch]$StorageHealth)
 . (Join-Path $PSScriptRoot '..\diagnostic\collector-common.ps1')
 
 $sources = [Collections.Generic.List[hashtable]]::new()
@@ -51,7 +52,7 @@ function Add-AtaMetrics {
 }
 
 try {
-    $sensors = @(
+    $sensors = @(if (!$StorageHealth) {
         foreach ($row in (Read-MonitorCim 'MSAcpi_ThermalZoneTemperature' 'root/wmi')) {
             if ($row.Active -eq $false -or $row.CurrentTemperature -le 0) { continue }
             $celsius = [math]::Round(($row.CurrentTemperature / 10) - 273.15, 1)
@@ -91,12 +92,14 @@ try {
                 value = $volts; nominal = $nominal; source = 'Win32_VoltageProbe'
             }
         }
-    )
+    })
     $physical = @(Read-MonitorCim 'MSFT_PhysicalDisk' 'root/Microsoft/Windows/Storage')
     $diskNumbers = @(Read-MonitorCim 'MSFT_Disk' 'root/Microsoft/Windows/Storage')
     $pnp = @(Read-MonitorCim 'Win32_DiskDrive')
-    $ataStatus = @(Read-MonitorCim 'MSStorageDriver_FailurePredictStatus' 'root/wmi')
-    $ataData = @(Read-MonitorCim 'MSStorageDriver_FailurePredictData' 'root/wmi')
+    if (-not $MonitorSampler -or $StorageHealth) {
+        $ataStatus = @(Read-MonitorCim 'MSStorageDriver_FailurePredictStatus' 'root/wmi')
+        $ataData = @(Read-MonitorCim 'MSStorageDriver_FailurePredictData' 'root/wmi')
+    }
     $busNames = @{ 1='SCSI'; 3='ATA'; 7='USB'; 8='RAID'; 10='SAS'; 11='SATA'; 14='虚拟磁盘'; 15='文件虚拟磁盘'; 16='存储空间'; 17='NVMe' }
     $healthNames = @{ 0='healthy'; 1='warning'; 2='unhealthy' }
     $mediaNames = @{ 3='HDD'; 4='SSD'; 5='SCM' }
@@ -114,25 +117,27 @@ try {
             $number = if ($mapped.Count -eq 1) { $mapped[0].Number }
             $metrics = @{}
             $storageStatus = 'unavailable'
-            try {
-                $counter = $disk | Get-StorageReliabilityCounter | Select-Object -First 1
-                if ($null -ne $counter) {
-                    if ($counter.Temperature -ne 0) {
-                        Set-MonitorMetric $metrics 'temperature_c' $counter.Temperature 'Windows 存储可靠性'
+            if ($StorageHealth -or -not $MonitorSampler -or $bus -eq 'NVMe' -or $media -eq 'SSD') {
+                try {
+                    $counter = $disk | Get-StorageReliabilityCounter | Select-Object -First 1
+                    if ($null -ne $counter) {
+                        if ($counter.Temperature -ne 0) {
+                            Set-MonitorMetric $metrics 'temperature_c' $counter.Temperature 'Windows 存储可靠性'
+                        }
+                        if ($media -eq 'SSD' -and $counter.Wear -gt 0) {
+                            Set-MonitorMetric $metrics 'life_remaining_pct' ([math]::Max(0, 100 - [int]$counter.Wear)) 'Windows 存储可靠性'
+                        }
+                        Set-MonitorMetric $metrics 'power_on_hours' $counter.PowerOnHours 'Windows 存储可靠性'
+                        Set-MonitorMetric $metrics 'read_uncorrected' $counter.ReadErrorsUncorrected 'Windows 存储可靠性'
+                        Set-MonitorMetric $metrics 'write_uncorrected' $counter.WriteErrorsUncorrected 'Windows 存储可靠性'
+                        if ($metrics.Count) { $storageStatus = 'read' }
                     }
-                    if ($media -eq 'SSD' -and $counter.Wear -gt 0) {
-                        Set-MonitorMetric $metrics 'life_remaining_pct' ([math]::Max(0, 100 - [int]$counter.Wear)) 'Windows 存储可靠性'
-                    }
-                    Set-MonitorMetric $metrics 'power_on_hours' $counter.PowerOnHours 'Windows 存储可靠性'
-                    Set-MonitorMetric $metrics 'read_uncorrected' $counter.ReadErrorsUncorrected 'Windows 存储可靠性'
-                    Set-MonitorMetric $metrics 'write_uncorrected' $counter.WriteErrorsUncorrected 'Windows 存储可靠性'
-                    if ($metrics.Count) { $storageStatus = 'read' }
+                } catch {
+                    $status = Get-DiagnosticError 'Windows 存储可靠性' $_
+                    $storageStatus = $status.status
                 }
-            } catch {
-                $status = Get-DiagnosticError 'Windows 存储可靠性' $_
-                $storageStatus = $status.status
             }
-            if ($bus -in 'ATA','SATA' -and $null -ne $number) {
+            if (($StorageHealth -or -not $MonitorSampler) -and $bus -in 'ATA','SATA' -and $null -ne $number) {
                 $device = $pnp | Where-Object Index -eq $number | Select-Object -First 1
                 if ($device) {
                     $failure = Find-AtaRow $ataStatus $device.PNPDeviceID
@@ -143,13 +148,36 @@ try {
                     if ($data) { Add-AtaMetrics $metrics $data.VendorSpecific ($media -eq 'HDD') }
                 }
             }
-            @{
+            $result = @{
                 id = [string]$disk.DeviceId; number = $number; model = $disk.FriendlyName
                 bus_type = if ($bus) { $bus } else { '未知总线' }
                 media_type = if ($media) { $media } else { '未知介质' }
                 health = if ($health) { $health } else { 'unknown' }
                 storage_status = $storageStatus; metrics = $metrics
             }
+            if ($StorageHealth) {
+                $result.size_bytes = [string]$disk.Size
+                $result.firmware = $disk.FirmwareVersion
+                if ($mapped.Count -eq 1) {
+                    $result.partition_style = switch ([string]$mapped[0].PartitionStyle) {
+                        '0' { 'RAW' }
+                        '1' { 'MBR' }
+                        '2' { 'GPT' }
+                        default { $_ }
+                    }
+                    $result.partitions = $mapped[0].NumberOfPartitions
+                }
+            }
+            if ($MonitorSampler) {
+                $identity = if ($id) { $id } elseif ($serial) { "$($disk.FriendlyName):$serial" }
+                if ($identity) {
+                    $hash = [Security.Cryptography.SHA256]::Create()
+                    try {
+                        $result.monitor_id = [BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes($identity))).Replace('-', '').ToLowerInvariant()
+                    } finally { $hash.Dispose() }
+                }
+            }
+            $result
         }
     )
     Write-JsonOutput -Success $true -Message '系统监测已采集' -Data @{ sensors = $sensors; disks = $disks; sources = $sources.ToArray() }

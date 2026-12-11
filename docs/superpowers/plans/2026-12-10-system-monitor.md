@@ -2,7 +2,7 @@
 
 > 实施人员按任务依次执行并独立验收。协作执行可使用 `superpowers:executing-plans` 或 `superpowers:subagent-driven-development`。
 
-**目标**　交付按截图布局呈现的 12 张实时图、定时录制、桌面悬浮窗、可选 FPS 跟踪，以及现有硬件与存储详情。
+**目标**　交付按截图布局呈现的 15 张实时图、定时录制、桌面悬浮窗、可选 FPS 跟踪，以及健康检查中的完整逐盘 SMART。
 
 **架构**　React 和 Canvas 负责展示。Rust 负责本机路由、进程生命周期及桌面窗口。独立采集程序、PowerShell 和工具插件负责读取、关联、判定、录制和报告。
 
@@ -25,7 +25,7 @@
 | --- | --- |
 | 独立采集器和命令协议 | 修改 `tools/sensors/Program.cs` 和 `tools/sensors/AdlinkSensors.csproj`，添加 `tools/sensors/Monitoring/Protocol.cs`、`MonitorSession.cs`、`WindowsResources.cs`、`HardwareSensors.cs`、`StorageDetails.cs`、`CaptureSession.cs`、`CaptureReport.cs`、`PresentMonTracker.cs` |
 | Rust 本机接口和生命周期 | 添加 `backend/src/api/monitor.rs`、`backend/src/services/monitor_process.rs`，接入 `backend/src/api/mod.rs`、`backend/src/services/mod.rs`、`backend/src/web.rs`。兼容切换涉及 `backend/src/api/system.rs`、`backend/src/maintenance/mod.rs`、`backend/src/bin/adlinkctl.rs` |
-| 页面和图表 | 修改 `frontend/src/monitor/MonitorPage.tsx`、`ResourceOverview.tsx`、`monitor.css`，添加同目录 `telemetry.ts`、`LiveMetrics.tsx`、`chart.ts`、`chart.test.ts`、`CaptureControls.tsx`、`MonitorOverlay.tsx`、`FpsControls.tsx`。保留逐盘详情和既有数据来源入口 |
+| 页面和图表 | 修改 `frontend/src/monitor/MonitorPage.tsx`、`monitor.css`，添加同目录 `telemetry.ts`、`LiveMetrics.tsx`、`chart.ts`、`chart.test.ts`、`CaptureControls.tsx`、`MonitorOverlay.tsx`、`FpsControls.tsx`。移除重复的资源与硬件详情，图表展示来源与状态 |
 | 窗口、采集脚本和部署 | 接入 `backend/src/desktop.rs` 及相应 Tauri 权限文件。复用 `scripts/system/monitor.ps1` 和 `scripts/health/sensors.ps1`。更新 `installer/build-sensors.ps1`、`build-portable.ps1`、`build-msi.ps1`、`MaintenanceTool.wxs` 和 `README.md`。添加 `tools/presentmon/README.md` 与版本元数据 |
 | 验证 | `tools/sensors/tests/MonitorChecks.csproj` 作为可执行的 .NET 验证工具，复用 Node 内置测试执行图表模型，Rust 使用现有 Actix 测试模式，脚本及实机验证放到 `tests/monitor/`。SDK 主项目排除测试源码 |
 
@@ -68,9 +68,18 @@ type MonitorAction = 'snapshot' | 'consumer.renew' | 'consumer.release' | 'refre
 ## 任务 4　系统监测页面与实时图表
 
 - [ ] 在 `telemetry.ts` 解析共享快照并管理页面消费租约。页首显示机型、CPU、内存、GPU、系统及网卡链路，按设计布置控制区与详细数据。逐步接入各控制功能。页面提供暂停实时显示及立即刷新。
-- [ ] 新建 `LiveMetrics.tsx` 绘制 12 张卡，按设计的颜色和量程展示当前值、单位、纵轴刻度、网格、曲线及面积。沿用 Canvas 的 ResizeObserver 和 DPR 处理。`chart.ts` 处理 `rangeFor`、`splitSegments`、`bucketExtrema`，使用毫秒时间戳。断线同时切断面积。一个共享游标同步各卡，支持键盘移动，以及访问该时刻的数据来源。GPU 或磁盘切换后按设备身份取历史。
+- [ ] 新建 `LiveMetrics.tsx` 绘制 15 张卡，按设计的颜色和量程展示当前值、单位、纵轴刻度、网格、曲线及面积。沿用 Canvas 的 ResizeObserver 和 DPR 处理。`chart.ts` 处理 `rangeFor`、`splitSegments`、`bucketExtrema`，使用毫秒时间戳。断线同时切断面积。一个共享游标同步各卡，支持键盘移动，以及访问该时刻的数据来源。GPU 或磁盘切换后按设备身份取历史。
 - [ ] 在 `chart.test.ts` 使用 `{t:0,v:0}`、`{t:1000,v:null}`、`{t:2000,v:120}` 三个样本，断言 `splitSegments` 产生两个单点段，`rangeFor` 保留 0 并覆盖 120。增加乱序、时间缺口、峰谷和窄窗用例。运行 `node --experimental-strip-types --test frontend/src/monitor/chart.test.ts`。
-- [ ] 在 `frontend` 运行 `npm test` 和 `npm run build -- --configLoader runner`。在宽屏、1180 px 常规窗口及 760 px 窄窗验证自适应，并复查高 DPI、12 张卡的排序、两种时间视图和共享游标。
+- [ ] 在 `frontend` 运行 `npm test` 和 `npm run build -- --configLoader runner`。在宽屏、1180 px 常规窗口及 760 px 窄窗验证自适应，并复查高 DPI、15 张卡的排序、两种时间视图和共享游标。
+
+### 已确认的界面和巡检调整
+
+- [x] 扩展 `LiveMetrics.tsx`，使用 `memory_usage`、`disk_usage`、`network_receive` 和 `network_send` 绘图。网络两条序列共享纵轴和游标。容量使用采集快照，兼容模式从既有资源接口产出同一图表结构。
+- [x] 精简 `MonitorPage.tsx`，移除「资源与硬件详情」和周期性详情请求。保留磁盘温度图和指标来源。
+- [x] 在 `Program.cs` 和 `Monitoring/StorageDetails.cs` 提供一次性存储采集入口。`scripts/health/checks.ps1` 复用结果，保留巡检既有字段，并补充指标及来源。采集器不可用时使用现有巡检路径。`frontend/src/health/main.tsx` 展示逐盘信息，报告沿用巡检详情。
+- [x] 在 `tests/health/verify.ps1` 验证大整数、零值、异常和缺测状态，以及报告字段。在桌面验证十五张图表、网络双线、巡检逐盘详情和导出。
+
+本机 x64 便携版已验证十五张图表、实时及录制窗口中的四组资源序列、逐盘 SMART 的 18 项带来源读数，以及 HTML、文本和 JSON 报告。测试硬盘使用 Windows 存储可靠性与 smartctl 数据。
 
 ## 任务 5　定时录制与离线报告
 
@@ -105,4 +114,4 @@ Pop-Location
 .\installer\build-portable.ps1 -SensorsDirectory .\backend\target\monitor-sensors-x64
 ```
 
-- [ ] 解压 ZIP 在 IMB-C47 验证 12 张图表、录制、悬浮窗和报告。另用带独显或 NVMe 的设备核对对应读数，完成 MSI 安装与 ARM64 可用功能核对。记录采样频率、资源占用和每种实测配置下的功能状态。按阶段提交代码和各自验收结果。
+- [ ] 解压 ZIP 在 IMB-C47 验证 15 张图表、录制、悬浮窗和报告。另用带独显或 NVMe 的设备核对对应读数，完成 MSI 安装与 ARM64 可用功能核对。记录采样频率、资源占用和每种实测配置下的功能状态。按阶段提交代码和各自验收结果。

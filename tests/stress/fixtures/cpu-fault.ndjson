@@ -1,0 +1,9 @@
+{"type":"start","t":0.000,"test":"cpu","workload":"mixed","isa":"avx2","unit":"int_ops","workers":1,"worker_info":[{"wid":0,"cpu":0,"core":0,"smt":0,"eff":0}],"block_ops":[{"kernel":"mixed","ops":16384000}],"mix_path":"hw","l3_domains":[{"l3":12582912,"cpus":[0,1,2,3,4,5,6,7]}]}
+{"type":"cpu_stats","t":0.264,"elapsed":0.264,"ops":[2064384000],"blocks":[126],"errors":[0],"running":[1],"rate":[7834242477.8],"rate_total":7834242477.8,"final":false,"errors_total":0}
+{"type":"cpu_stats","t":0.501,"elapsed":0.501,"ops":[4096000000],"blocks":[250],"errors":[0],"running":[1],"rate":[8554302296.8],"rate_total":8554302296.8,"final":false,"errors_total":0}
+{"type":"cpu_stats","t":0.755,"elapsed":0.755,"ops":[6258688000],"blocks":[382],"errors":[0],"running":[1],"rate":[8514640365.0],"rate_total":8514640365.0,"final":false,"errors_total":0}
+{"type":"log","t":1.008,"level":"warn","msg":"fault injected (test mode)"}
+{"type":"cpu_stats","t":1.008,"elapsed":1.008,"ops":[8388608000],"blocks":[512],"errors":[0],"running":[1],"rate":[8433035618.8],"rate_total":8433035618.8,"final":false,"errors_total":0}
+{"type":"cpu_error","t":1.012,"wid":0,"cpu":0,"core":0,"kernel":"mixed","phase":"run","seed":1,"expected":"0x3805266d839893b7","actual":"0xc14c6ed38b80921b","after_wake":false}
+{"type":"cpu_stats","t":1.012,"elapsed":1.012,"ops":[8421376000],"blocks":[514],"errors":[1],"running":[0],"rate":[8324195183.3],"rate_total":8324195183.3,"final":true,"errors_total":1}
+{"type":"done","t":1.012,"test":"cpu","reason":"error","seconds":1.012,"errors":1,"result":"fail"}

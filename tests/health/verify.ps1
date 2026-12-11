@@ -9,6 +9,17 @@ Assert-Equal (Get-HealthDiskStatus @(@{ smart = $null; health = 'Healthy' })) 'u
 Assert-Equal (Get-HealthDiskStatus @(@{ smart = $false; health = 'Healthy' })) 'error'
 Assert-Equal (Get-HealthDiskStatus @(@{ smart = $true; life_remaining_pct = 5; health = 'Healthy' })) 'warning'
 Assert-Equal (Convert-HealthCounter '18446744073709551617' 512000) '9444732965739290427904000'
+$disk = Convert-MonitorHealthDisk ('{"number":0,"model":"Fixture NVMe","health":"healthy","nvme_status":"read","smartctl_status":"denied","metrics":{"critical_warning":{"value":0,"source":"NVMe"},"bytes_written":{"value":"9444732965739290427904000","source":"NVMe"},"interface_crc_errors":{"value":"0","source":"smartctl"},"offline_uncorrectable_sectors":{"value":"1","source":"smartctl"}}}' | ConvertFrom-Json)
+Assert-Equal $disk.smart $true
+Assert-Equal $disk.bytes_written '9444732965739290427904000'
+Assert-Equal $disk.metric_sources.bytes_written 'NVMe'
+Assert-Equal $disk.interface_crc_errors '0'
+Assert-Equal $disk.smartctl_status 'denied'
+Assert-Equal (Get-HealthDiskStatus @($disk)) 'warning'
+$unknownDisk = Convert-MonitorHealthDisk ('{"number":1,"health":"healthy","smartctl_status":"standby","metrics":{}}' | ConvertFrom-Json)
+Assert-Equal (Get-HealthDiskStatus @($unknownDisk)) 'unknown'
+$diskReport = Format-HealthReport @{ items = @(@{ status = 'warning'; detail = @{ disks = @($disk) } }) } json | ConvertFrom-Json
+Assert-Equal $diskReport.items[0].detail.disks[0].bytes_written $disk.bytes_written
 $licenses = @(
     [pscustomobject]@{ Name = 'Windows(R), Professional edition'; LicenseStatus = 1 }
     [pscustomobject]@{ Name = 'Windows(R), Enterprise edition'; LicenseStatus = 0 }
@@ -48,6 +59,26 @@ try {
     Assert-Equal $recovered.items[0].status 'pass'
     Assert-Equal @($recovered.items | Where-Object source_status -eq 'interrupted').Count 2
     Assert-Equal (Test-Path -LiteralPath (Join-Path $state "$runId.json")) $true
+    $export = Join-Path $PSScriptRoot '../../scripts/health/export.ps1'
+    $previousReportDirectory = $env:ADLINK_HEALTH_REPORT_DIR
+    $reportDirectory = Join-Path $state 'reports'
+    try {
+        $env:ADLINK_HEALTH_REPORT_DIR = $reportDirectory
+        foreach ($format in 'html','txt','json') {
+            $result = & $export -RunId $runId -Format $format -StateDirectory $state -Save | ConvertFrom-Json
+            Assert-Equal $result.success $true
+            Assert-Equal $result.data.path (Join-Path $reportDirectory "Adlink-Health-$runId.$format")
+            Assert-Equal ([IO.File]::ReadAllText($result.data.path).Contains($runId)) $true
+        }
+        $automaticDirectory = Save-HealthReports $recovered
+        Assert-Equal $automaticDirectory $reportDirectory
+    } finally {
+        $env:ADLINK_HEALTH_REPORT_DIR = $previousReportDirectory
+        if ([IO.Directory]::Exists($reportDirectory)) {
+            foreach ($file in [IO.Directory]::EnumerateFiles($reportDirectory)) { [IO.File]::Delete($file) }
+            [IO.Directory]::Delete($reportDirectory)
+        }
+    }
 } finally {
     foreach ($file in 'settings.json','check.lock','current.json',"$runId.json") {
         $path = Join-Path $state $file

@@ -1,0 +1,11 @@
+{"type":"start","t":0.000,"test":"cpu","workload":"cache","isa":"avx2","unit":"bytes","workers":1,"worker_info":[{"wid":0,"cpu":0,"core":0,"smt":0,"eff":0,"domain":0,"first":true,"l3_ws":1336934,"l2_ws":393216,"solo_ws":10066329}],"block_ops":[],"mix_path":"none","l3_domains":[{"l3":12582912,"cpus":[0,1,2,3,4,5,6,7]}]}
+{"type":"cpu_stats","t":0.257,"elapsed":0.257,"ops":[8903939040],"blocks":[765],"errors":[0],"running":[1],"rate":[34610433811.2],"rate_total":34610433811.2,"final":false,"errors_total":0}
+{"type":"cpu_stats","t":0.507,"elapsed":0.507,"ops":[17772960672],"blocks":[1527],"errors":[0],"running":[1],"rate":[35477434670.5],"rate_total":35477434670.5,"final":false,"errors_total":0}
+{"type":"cpu_stats","t":0.761,"elapsed":0.761,"ops":[26548869216],"blocks":[2281],"errors":[0],"running":[1],"rate":[34614039357.7],"rate_total":34614039357.7,"final":false,"errors_total":0}
+{"type":"cpu_stats","t":1.014,"elapsed":1.014,"ops":[35254942944],"blocks":[3029],"errors":[0],"running":[1],"rate":[34410501746.4],"rate_total":34410501746.4,"final":false,"errors_total":0}
+{"type":"cpu_stats","t":1.266,"elapsed":1.265,"ops":[43472172960],"blocks":[3735],"errors":[0],"running":[1],"rate":[32667933867.7],"rate_total":32667933867.7,"final":false,"errors_total":0}
+{"type":"cpu_stats","t":1.502,"elapsed":1.502,"ops":[51922185696],"blocks":[4461],"errors":[0],"running":[1],"rate":[35655972855.9],"rate_total":35655972855.9,"final":false,"errors_total":0}
+{"type":"cpu_stats","t":1.754,"elapsed":1.754,"ops":[60989072640],"blocks":[5240],"errors":[0],"running":[1],"rate":[36046625219.4],"rate_total":36046625219.4,"final":false,"errors_total":0}
+{"type":"cpu_stats","t":2.007,"elapsed":2.007,"ops":[69660228960],"blocks":[5985],"errors":[0],"running":[1],"rate":[34268252307.2],"rate_total":34268252307.2,"final":false,"errors_total":0}
+{"type":"cpu_stats","t":2.009,"elapsed":2.009,"ops":[69671868096],"blocks":[5986],"errors":[0],"running":[0],"rate":[34687252343.9],"rate_total":34687252343.9,"final":true,"errors_total":0}
+{"type":"done","t":2.009,"test":"cpu","reason":"duration","seconds":2.009,"errors":0,"result":"pass"}

@@ -1,0 +1,12 @@
+{"type":"start","t":0.000,"test":"cpu","workload":"mixed","isa":"avx2","unit":"int_ops","workers":1,"worker_info":[{"wid":0,"cpu":0,"core":0,"smt":0,"eff":0}],"block_ops":[{"kernel":"mixed","ops":16384000}],"mix_path":"hw","l3_domains":[{"l3":12582912,"cpus":[0,1,2,3,4,5,6,7]}]}
+{"type":"cpu_stats","t":0.253,"elapsed":0.253,"ops":[1753088000],"blocks":[107],"errors":[0],"running":[1],"rate":[6929259096.6],"rate_total":6929259096.6,"final":false,"errors_total":0}
+{"type":"cpu_stats","t":0.507,"elapsed":0.507,"ops":[3555328000],"blocks":[217],"errors":[0],"running":[1],"rate":[7092074108.2],"rate_total":7092074108.2,"final":false,"errors_total":0}
+{"type":"cpu_stats","t":0.760,"elapsed":0.760,"ops":[5455872000],"blocks":[333],"errors":[0],"running":[1],"rate":[7517451316.7],"rate_total":7517451316.7,"final":false,"errors_total":0}
+{"type":"cpu_stats","t":1.013,"elapsed":1.013,"ops":[7438336000],"blocks":[454],"errors":[0],"running":[1],"rate":[7835516382.8],"rate_total":7835516382.8,"final":false,"errors_total":0}
+{"type":"cpu_stats","t":1.266,"elapsed":1.266,"ops":[9240576000],"blocks":[564],"errors":[0],"running":[1],"rate":[7136414069.1],"rate_total":7136414069.1,"final":false,"errors_total":0}
+{"type":"cpu_stats","t":1.504,"elapsed":1.504,"ops":[10911744000],"blocks":[666],"errors":[0],"running":[1],"rate":[7021681832.6],"rate_total":7021681832.6,"final":false,"errors_total":0}
+{"type":"cpu_stats","t":1.757,"elapsed":1.757,"ops":[12795904000],"blocks":[781],"errors":[0],"running":[1],"rate":[7432349275.0],"rate_total":7432349275.0,"final":false,"errors_total":0}
+{"type":"cpu_stats","t":2.011,"elapsed":2.011,"ops":[14811136000],"blocks":[904],"errors":[0],"running":[1],"rate":[7933593819.2],"rate_total":7933593819.2,"final":false,"errors_total":0}
+{"type":"ack","t":2.202,"cmd":"stop"}
+{"type":"cpu_stats","t":2.204,"elapsed":2.204,"ops":[16334848000],"blocks":[997],"errors":[0],"running":[0],"rate":[7410286162.6],"rate_total":7410286162.6,"final":true,"errors_total":0}
+{"type":"done","t":2.205,"test":"cpu","reason":"stopped","seconds":2.204,"errors":0,"result":"pass"}

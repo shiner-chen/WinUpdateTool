@@ -10,7 +10,7 @@ function Get-HealthDeviceStatus($devices) {
 
 function Get-HealthDiskStatus($disks) {
     if (@($disks | Where-Object { $_.smart -eq $false -or $_.health -eq 'Unhealthy' -or $_.critical_warning -gt 0 }).Count) { return 'error' }
-    if (@($disks | Where-Object { $_.health -eq 'Warning' -or $_.media_errors -gt 0 -or $_.pending_sectors -gt 0 -or $_.uncorrected -gt 0 -or ($null -ne $_.life_remaining_pct -and $_.life_remaining_pct -le 10) }).Count) { return 'warning' }
+    if (@($disks | Where-Object { $_.health -eq 'Warning' -or $_.media_errors -gt 0 -or $_.pending_sectors -gt 0 -or $_.uncorrected -gt 0 -or $_.offline_uncorrectable_sectors -gt 0 -or $_.read_uncorrected -gt 0 -or $_.write_uncorrected -gt 0 -or ($null -ne $_.life_remaining_pct -and $_.life_remaining_pct -le 10) }).Count) { return 'warning' }
     if (!$disks.Count -or @($disks | Where-Object { $null -eq $_.smart }).Count) { return 'unknown' }
     'pass'
 }
@@ -22,6 +22,65 @@ function Convert-HealthCounter($value, $scale = 1) {
 
 function Get-HealthEndurance($used) {
     if ($null -ne $used -and $used -ge 0 -and $used -lt 255) { [math]::Max(0,100 - $used) }
+}
+
+function Convert-MonitorHealthDisk($disk) {
+    $entry = @{
+        number = $disk.number; model = $disk.model; bus = $disk.bus_type; media_type = $disk.media_type
+        health = $disk.health; firmware = $disk.firmware; size_bytes = $disk.size_bytes
+        partition_style = $disk.partition_style; partitions = $disk.partitions; smart = $null
+        smartctl_status = $disk.smartctl_status; smart_exit_status = $disk.smart_exit_status
+        storage_status = $disk.storage_status; nvme_status = $disk.nvme_status; metric_sources = @{}
+    }
+    foreach ($metric in $disk.metrics.PSObject.Properties) {
+        if ($null -ne $metric.Value.value) {
+            $entry[$metric.Name] = $metric.Value.value
+            $entry.metric_sources[$metric.Name] = $metric.Value.source
+        }
+    }
+    $aliases = @{ power_cycles = 'power_cycle_count'; uncorrected = 'reported_uncorrected'; error_log_count = 'ata_errors' }
+    foreach ($name in $aliases.Keys) {
+        $metric = $aliases[$name]
+        if ($entry.ContainsKey($metric)) { $entry[$name] = $entry[$metric] }
+    }
+    $entry.smart_source = $disk.smartctl_status
+    if ($entry.predict_failure -eq $true -or $entry.critical_warning -gt 0) {
+        $entry.smart = $false
+        $entry.smart_source = if ($entry.predict_failure -eq $true) { $entry.metric_sources.predict_failure } else { $entry.metric_sources.critical_warning }
+    } elseif ($entry.predict_failure -eq $false -or $null -ne $entry.critical_warning) {
+        $entry.smart = $true
+        $entry.smart_source = if ($entry.predict_failure -eq $false) { $entry.metric_sources.predict_failure } else { $entry.metric_sources.critical_warning }
+    }
+    $entry
+}
+
+function Read-SharedHealthStorage {
+    $exe = Join-Path $PSScriptRoot '../../tools/sensors/adlink-sensors.exe'
+    if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { return }
+    $info = [Diagnostics.ProcessStartInfo]::new($exe, 'storage-health')
+    $info.UseShellExecute = $false
+    $info.CreateNoWindow = $true
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    $info.StandardOutputEncoding = [Text.Encoding]::UTF8
+    $process = [Diagnostics.Process]::new()
+    $process.StartInfo = $info
+    try {
+        if (!$process.Start()) { return }
+        $output = $process.StandardOutput.ReadToEndAsync()
+        $errors = $process.StandardError.ReadToEndAsync()
+        if (!$process.WaitForExit(27000)) {
+            & (Join-Path $env:SystemRoot 'System32/taskkill.exe') /PID $process.Id /T /F 2>$null | Out-Null
+            return @{ status = 'timeout'; disks = @() }
+        }
+        if ($process.ExitCode -eq 3) { return @{ status = 'timeout'; disks = @() } }
+        if ($process.ExitCode -ne 0) { return }
+        $data = $output.Result | ConvertFrom-Json -ErrorAction Stop
+        if ($data.disks.Count) {
+            return @{ disks = @($data.disks | ForEach-Object { Convert-MonitorHealthDisk $_ }); sources = $data.sources }
+        }
+    } catch { return }
+    finally { $process.Dispose() }
 }
 
 function Get-HealthDiskReadings {
@@ -163,8 +222,18 @@ function Invoke-HealthCheck($id) {
             Get-HealthActivationStatus $edition $products
         }
         'smart' {
-            $disks = @(Get-HealthDiskReadings)
-            New-HealthResult (Get-HealthDiskStatus $disks) '检查逐盘 SMART 状态、寿命和错误计数。' @{ disks = $disks } 'Get-Disk / smartctl' $(if (@($disks | Where-Object { $null -eq $_.smart }).Count) { 'partial' } else { 'read' })
+
+            $shared = Read-SharedHealthStorage
+            if ($shared.status -eq 'timeout') {
+                return New-HealthResult unknown '存储采集超时。' @{ disks = @() } 'Windows 存储可靠性 / NVMe / smartctl' timeout
+            }
+            $disks = if ($shared) { $shared.disks } else { @(Get-HealthDiskReadings) }
+            $disks = @($disks | Where-Object { $null -ne $_ })
+            $detail = @{ disks = $disks }
+            if ($shared.sources) { $detail.sources = $shared.sources }
+            $source = if ($shared) { 'Windows 存储可靠性 / NVMe / smartctl' } else { 'Get-Disk / smartctl' }
+            $sourceStatus = if (!$disks.Count) { 'unavailable' } elseif (@($disks | Where-Object { $null -eq $_.smart }).Count) { 'partial' } else { 'read' }
+            New-HealthResult (Get-HealthDiskStatus $disks) '检查逐盘 SMART 状态、寿命和错误计数。' $detail $source $sourceStatus
         }
         'cpu_idle' { Get-HealthCpuIdle }
         'disk_space' {

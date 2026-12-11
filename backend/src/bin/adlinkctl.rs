@@ -254,24 +254,35 @@ fn run_query(query: Query) -> Outcome {
 
 #[cfg(windows)]
 fn resources(watch: Option<u64>, json: bool) -> ExitCode {
-    use std::{thread, time::Duration};
-
-    maintenance::sample_resources();
-    let interval = Duration::from_secs(watch.unwrap_or(1));
-    loop {
-        thread::sleep(interval);
-        let outcome = Outcome::success("实时资源", maintenance::sample_resources());
-        if watch.is_none() || outcome.exit_code != 0 {
-            return outcome.finish(json);
-        }
-        match outcome.print(json) {
-            Ok(()) => (),
-            Err(error) if error.kind() == io::ErrorKind::BrokenPipe => return ExitCode::SUCCESS,
-            Err(error) => {
-                return Outcome::failure(5, "OUTPUT_FAILED", error.to_string()).finish(false)
+    let runtime = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
+        Ok(runtime) => runtime,
+        Err(error) => return Outcome::failure(5, "RUNTIME_FAILED", error.to_string()).finish(json),
+    };
+    runtime.block_on(async {
+        let monitor = maintenance::ResourceMonitor::default();
+        let _ = monitor.sample().await;
+        let interval = std::time::Duration::from_secs(watch.unwrap_or(1));
+        let outcome = loop {
+            tokio::select! {
+                _ = tokio::signal::ctrl_c() => break None,
+                _ = tokio::time::sleep(interval) => {}
             }
-        }
-    }
+            let outcome = match monitor.sample().await {
+                Ok(data) => Outcome::success("实时资源", data),
+                Err(error) => Outcome::failure(5, "MONITOR_FAILED", error.to_string()),
+            };
+            if watch.is_none() || outcome.exit_code != 0 {
+                break Some(outcome);
+            }
+            match outcome.print(json) {
+                Ok(()) => (),
+                Err(error) if error.kind() == io::ErrorKind::BrokenPipe => break None,
+                Err(error) => break Some(Outcome::failure(5, "OUTPUT_FAILED", error.to_string())),
+            }
+        };
+        monitor.shutdown().await;
+        outcome.map_or(ExitCode::SUCCESS, |outcome| outcome.finish(json))
+    })
 }
 
 #[cfg(not(windows))]

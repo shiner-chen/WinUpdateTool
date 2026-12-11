@@ -1,0 +1,106 @@
+.stress { display: grid; gap: 18px; }
+.stress fieldset { border: 0; min-width: 0; padding: 0; margin: 0; }
+.stress small, .stress-description, .stress-summary > span, .stress-history p { color: #596a80; }
+.stress-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.stress-presets button, .stress-tests label { border: 1px solid #dfe6ee; background: #fff; border-radius: 12px; padding: 15px; text-align: left; color: #162940; }
+.stress-presets button { cursor: pointer; font: inherit; }
+.stress-presets button small, .stress-gpu small { display: block; margin-top: 5px; }
+.stress-presets button[aria-pressed="true"], .stress-tests label.selected { background: #eef6ff; border-color: #76a9e5; }
+.stress-summary, .stress-history, .stress fieldset.stress-options { border: 1px solid #dfe6ee; background: #fff; border-radius: 12px; padding: 16px; }
+.stress-summary, .stress-history header { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.stress-summary strong { display: block; margin-top: 3px; font-size: 24px; color: #172d47; }
+.stress-summary .btn, .stress-history header > :last-child:not(h3) { margin-left: auto; }
+.stress-config { display: grid; grid-template-columns: minmax(0, 1fr) minmax(214px, 24%); gap: 18px; }
+.stress h3 { margin: 0; font-size: 16px; }
+.stress-config section h3 { display: flex; justify-content: space-between; margin-bottom: 10px; }
+.stress h3 small { font-size: 12px; font-weight: 500; }
+.stress-tests { display: grid; grid-template-columns: repeat(auto-fit, minmax(142px, 1fr)); gap: 10px; }
+.stress-tests label { display: flex; align-items: flex-start; gap: 9px; cursor: pointer; }
+.stress-tests input { margin: 3px 0 0; accent-color: #2563b7; }
+.stress-tests label small { margin-left: 7px; white-space: nowrap; }
+.stress-description, .stress-unavailable { display: block; margin-top: 6px; font-size: 12px; line-height: 1.5; }
+.stress-unavailable { color: #82520b; }
+.stress-options { display: grid; align-content: start; gap: 12px; }
+.stress-options label { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.stress-options select { padding: 3px 8px; border: 1px solid #dfe6ee; border-radius: 6px; background: #fff; }
+.stress-gpu { border-top: 1px solid #dfe6ee; padding-top: 12px; }
+.stress-gpu label { margin-top: 10px; }
+.stress-gpu select { min-width: 0; max-width: 65%; }
+
+.stress-history p { margin: 10px 0; }
+.stress-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.stress-run, .stress-run-sidebar, .stress-trends { display: grid; gap: 14px; min-width: 0; }
+.stress-run-grid { display: grid; grid-template-columns: minmax(235px, 1fr) minmax(0, 2.1fr); align-items: start; gap: 14px; }
+.stress-run-progress, .stress-phase, .stress-telemetry { min-width: 0; padding: 16px; background: #fff; border: 1px solid #dfe6ee; border-radius: 12px; }
+.stress-run-progress { background: #f0f6fd; border-color: #d5e4f4; }
+.stress-run-toolbar, .stress-phase header, .stress-telemetry header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.stress-run-toolbar p, .stress-phase p { margin: 5px 0; color: #596a80; overflow-wrap: anywhere; }
+.stress-timer { margin-top: 3px; font-variant-numeric: tabular-nums; color: #415774; }
+.stress-timer strong { font-size: clamp(24px, 3vw, 37px); color: #132e49; }
+.stress-run-progress progress { display: block; width: 100%; height: 12px; accent-color: #2563b7; margin-top: 11px; }
+.stress-stop { background: #fff0ed; color: #a12c22; border: 1px solid #eac5bf; }
+.stress-stop:hover { background: #fce3df; }
+.stress-phase header span { font-size: 12px; font-weight: 700; color: #40516b; }
+.stress-phase header [data-state="running"] { color: #215ba0; }
+.stress-phase header [data-state="failed"] { color: #a12c22; }
+.stress-phase header [data-state="passed"] { color: #137b52; }
+.stress-phase dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 12px; margin: 11px 0 0; }
+.stress-phase dl div { min-width: 0; padding-top: 7px; border-top: 1px solid #e9eef4; }
+.stress-phase dt { color: #596a80; font-size: 12px; }
+.stress-phase dd { margin: 3px 0 0; font-size: 16px; font-weight: 650; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.stress-renderer-results { list-style: none; padding: 0; margin: 12px 0 0; }
+.stress-renderer-results li { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; border-top: 1px solid #e9eef4; padding: 7px 0; }
+.stress-renderer-results span, .stress-renderer-results small { font-size: 12px; }
+.stress-renderer-results small { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.stress-queue, .stress-run-log { list-style: none; padding: 0; margin: 8px 0 0; }
+.stress-queue button { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 8px; text-align: left; border: 0; background: transparent; color: #263a53; border-radius: 6px; }
+.stress-queue button[aria-current="step"] { background: #eaf3fe; font-weight: 700; }
+.stress-queue button:enabled:hover { background: #f0f5fb; }
+.stress-peaks { display: flex; flex-wrap: wrap; gap: 7px 15px; margin-top: 10px; font-size: 12px; color: #40516b; }
+.stress-peaks strong { display: block; margin-top: 3px; }
+.stress-run-log { max-height: 240px; overflow-y: auto; }
+.stress-run-log li { display: grid; grid-template-columns: 6ch minmax(0, 1fr); gap: 12px; border-top: 1px solid #e9eef4; padding: 8px 0; overflow-wrap: anywhere; }
+.stress-run-log time { font-variant-numeric: tabular-nums; color: #596a80; }
+@media (max-width: 950px) { .stress-run-grid { grid-template-columns: 1fr; } }
+#operation-confirmation-message { white-space: pre-line; max-height: 50vh; overflow: auto; }
+@media (max-width: 950px) { .stress-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 780px) { .stress-config { grid-template-columns: 1fr; } }
+
+.stress-trends { margin-top: 13px; gap: 14px; }
+.stress-trend { min-width: 0; }
+.stress-trend-legend, .stress-temperature-bands { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 12px; }
+.stress-trend-legend h4 { margin: 0; font-size: 13px; }
+.stress-trend-legend span { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #4c6078; }
+.stress-trend-legend strong, .stress-peaks strong { font-variant-numeric: tabular-nums; }
+.stress-trend-legend i { width: 14px; border-top: 2px solid; }
+.stress-temperature-bands { gap: 5px 8px; }
+.stress-temperature-bands i { width: 8px; height: 8px; border: 0; border-radius: 2px; }
+.stress-trend-plot { position: relative; margin-top: 4px; }
+.stress-trend-plot canvas { width: 100%; height: 184px; display: block; outline-offset: 2px; }
+.stress-trend-guides { position: absolute; pointer-events: none; }
+.stress-trend-cursor { position: absolute; top: 0; bottom: 0; border-left: 1px dashed #476789; }
+.stress-trend-dot { position: absolute; width: 7px; height: 7px; border: 1px solid #fff; border-radius: 50%; transform: translate(-50%, 50%); }
+.stress-trend-tooltip { position: absolute; top: 7px; min-width: 100px; padding: 6px 8px; border-radius: 6px; background: #162b43; color: #fff; font-size: 11px; }
+.stress-trend-tooltip div { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
+.stress-trend-tooltip div:first-child { color: #c1d5ea; margin-bottom: 3px; }
+.stress-trend-status { font-size: 12px; color: #53677c; }
+.stress-peaks { padding-top: 11px; border-top: 1px solid #e9eef4; }
+.stress-stopped { box-sizing: border-box; width: min(560px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 0; border: 1px solid #dfe6ee; border-radius: 14px; color: #172d47; background: #fff; box-shadow: 0 18px 48px #132d4640; }
+.stress-stopped::backdrop { background: #132d4670; }
+.stress-stopped header, .stress-stopped footer { padding: 16px 20px; }
+.stress-stopped header p, .stress-stopped footer p { margin: 0; color: #53677c; font-size: 13px; }
+.stress-stopped h2 { display: flex; align-items: center; gap: 10px; margin: 8px 0; color: #a12c22; font-size: 23px; }
+.stress-stopped h2 span { display: grid; place-items: center; width: 33px; height: 33px; border-radius: 8px; background: #fff0ed; }
+.stress-stopped ul { list-style: none; margin: 0; padding: 0 20px; max-height: 35vh; overflow-y: auto; border-block: 1px solid #dfe6ee; }
+.stress-stopped li { display: grid; grid-template-columns: minmax(85px, .8fr) minmax(0, 1.4fr) auto; gap: 8px; padding: 9px 0; align-items: baseline; font-size: 13px; }
+.stress-stopped li + li { border-top: 1px solid #e9eef4; }
+.stress-stopped li span, .stress-stopped li b { color: #53677c; overflow-wrap: anywhere; }
+.stress-stopped li b[data-state="passed"] { color: #137b52; }
+.stress-stopped li b[data-state="failed"] { color: #a12c22; }
+.stress-stopped footer { background: #f5f8fc; }
+.stress-stopped footer .stress-actions { justify-content: flex-end; align-items: center; margin-top: 12px; }
+.stress-stopped label { font-size: 12px; }
+.stress-stopped select { padding: 5px; border: 1px solid #c6d5e5; border-radius: 5px; background: #fff; color: inherit; }
+.stress-stopped footer p[role="alert"] { margin-top: 6px; color: #a12c22; }
+
+.stress-export-path { overflow-wrap: anywhere; }

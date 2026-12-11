@@ -8,7 +8,9 @@ param(
     [string]$WebView2Root,
     [string]$OutputDirectory = (Join-Path $PSScriptRoot '..\dist'),
     [switch]$Offline,
-    [string]$SensorsDirectory
+    [string]$SensorsDirectory,
+    [string]$Arm64SensorsDirectory,
+    [string]$PresentMonExecutable
 )
 
 Set-StrictMode -Version Latest
@@ -31,15 +33,19 @@ try {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'MaintenanceTool.wxs') -Destination $source
     $payload = Join-Path $workspace 'payload'
     if ($SensorsDirectory) { $SensorsDirectory = (Resolve-Path -LiteralPath $SensorsDirectory).ProviderPath }
+    if ($Arm64SensorsDirectory) { $Arm64SensorsDirectory = (Resolve-Path -LiteralPath $Arm64SensorsDirectory).ProviderPath }
     New-Item -ItemType Directory -Path $payload | Out-Null
     Copy-Item -LiteralPath (Join-Path $repo 'scripts') -Destination $payload -Recurse
     $tools = Join-Path $payload 'tools'
     New-Item -ItemType Directory -Path $tools | Out-Null
-    Copy-Item -LiteralPath (Join-Path $repo 'tools/smartmontools') -Destination $tools -Recurse
-    if ($SensorsDirectory) {
+    . (Join-Path $PSScriptRoot 'tools-payload.ps1')
+    if ($SensorsDirectory -or $Arm64SensorsDirectory) {
         $sensorPayload = Join-Path $tools 'sensors'
         New-Item -ItemType Directory -Path $sensorPayload | Out-Null
         Copy-Item -LiteralPath (Join-Path $repo 'tools/sensors/licenses') -Destination $sensorPayload -Recurse
+    }
+    if ($PresentMonExecutable -and (!$SensorsDirectory -or 'x64' -notin $Architecture)) {
+        throw 'PresentMon requires an x64 build and -SensorsDirectory.'
     }
     Copy-Item -LiteralPath (Join-Path $repo '支持产品.psd1') -Destination $payload
 
@@ -56,6 +62,18 @@ try {
 
     foreach ($arch in $Architecture) {
         $target = $targets[$arch]
+        $archSensors = if ($arch -eq 'x64') { $SensorsDirectory } else { $Arm64SensorsDirectory }
+        if ($archSensors) { Assert-SensorPayloadArchitecture -Directory $archSensors -Architecture $arch }
+        $toolInputs = @{}
+        if ($arch -eq 'x64') {
+            if ($PresentMonExecutable) { $toolInputs['presentmon'] = $PresentMonExecutable }
+            if ($archSensors) {
+                $pawn = Join-Path $archSensors 'PawnIO_setup.exe'
+                if (Test-Path -LiteralPath $pawn -PathType Leaf) { $toolInputs['pawnio-installer'] = $pawn }
+            }
+        }
+        $archTools = Join-Path $workspace "tools-$arch"
+        Copy-ToolsPayload -ToolsRoot (Join-Path $repo 'tools') -Target "win-$arch" -Destination $archTools -Inputs $toolInputs
         $runtime = Join-Path $runtimeRoot $arch
         $runtimeExe = Join-Path $runtime 'msedgewebview2.exe'
         if (-not (Test-Path -LiteralPath $runtimeExe -PathType Leaf)) {
@@ -78,10 +96,11 @@ try {
         $msi = Join-Path $workspace $name
         Push-Location -LiteralPath $workspace
         try {
-            $wixArgs = @('build','-arch',$arch,'-d',"ProductVersion=$version",'-d',"Payload=$payload",'-bindpath',"WebView2=$runtime",'-pdbtype','none','-o',$msi)
-            if ($SensorsDirectory -and $arch -eq 'x64') {
-                $wixArgs += @('-d',"Sensors=$SensorsDirectory")
-                if (Test-Path -LiteralPath (Join-Path $SensorsDirectory 'PawnIO_setup.exe') -PathType Leaf) {
+            $wixArgs = @('build','-arch',$arch,'-d',"ProductVersion=$version",'-d',"Payload=$payload",'-d',"ToolsPayload=$archTools",'-bindpath',"WebView2=$runtime",'-pdbtype','none','-o',$msi)
+            if ($toolInputs.ContainsKey('presentmon')) { $wixArgs += @('-d','IncludePresentMon=1') }
+            if ($archSensors) {
+                $wixArgs += @('-d',"Sensors=$archSensors")
+                if ($toolInputs.ContainsKey('pawnio-installer')) {
                     $wixArgs += @('-d','IncludePawnIO=1')
                 }
             }

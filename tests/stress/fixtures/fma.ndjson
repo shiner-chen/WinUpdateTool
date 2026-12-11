@@ -1,0 +1,11 @@
+{"type":"start","t":0.000,"test":"cpu","workload":"power","isa":"avx2","unit":"flops","workers":1,"worker_info":[{"wid":0,"cpu":0,"core":0,"smt":0,"eff":0}],"block_ops":[{"kernel":"fma","ops":125829120}],"mix_path":"none","l3_domains":[{"l3":12582912,"cpus":[0,1,2,3,4,5,6,7]}]}
+{"type":"cpu_stats","t":0.260,"elapsed":0.260,"ops":[10192158720],"blocks":[81],"errors":[0],"running":[1],"rate":[39150407592.7],"rate_total":39150407592.7,"final":false,"errors_total":0}
+{"type":"cpu_stats","t":0.513,"elapsed":0.513,"ops":[20761804800],"blocks":[165],"errors":[0],"running":[1],"rate":[41778330589.5],"rate_total":41778330589.5,"final":false,"errors_total":0}
+{"type":"cpu_stats","t":0.766,"elapsed":0.766,"ops":[31583109120],"blocks":[251],"errors":[0],"running":[1],"rate":[42850185061.2],"rate_total":42850185061.2,"final":false,"errors_total":0}
+{"type":"cpu_stats","t":1.003,"elapsed":1.003,"ops":[41649438720],"blocks":[331],"errors":[0],"running":[1],"rate":[42474573896.8],"rate_total":42474573896.8,"final":false,"errors_total":0}
+{"type":"cpu_stats","t":1.256,"elapsed":1.255,"ops":[51967426560],"blocks":[413],"errors":[0],"running":[1],"rate":[40858544605.7],"rate_total":40858544605.7,"final":false,"errors_total":0}
+{"type":"cpu_stats","t":1.508,"elapsed":1.507,"ops":[62285414400],"blocks":[495],"errors":[0],"running":[1],"rate":[40943681300.8],"rate_total":40943681300.8,"final":false,"errors_total":0}
+{"type":"cpu_stats","t":1.762,"elapsed":1.762,"ops":[73106718720],"blocks":[581],"errors":[0],"running":[1],"rate":[42515399445.3],"rate_total":42515399445.3,"final":false,"errors_total":0}
+{"type":"cpu_stats","t":2.016,"elapsed":2.016,"ops":[83550535680],"blocks":[664],"errors":[0],"running":[1],"rate":[41113844751.2],"rate_total":41113844751.2,"final":false,"errors_total":0}
+{"type":"cpu_stats","t":2.027,"elapsed":2.027,"ops":[83676364800],"blocks":[665],"errors":[0],"running":[0],"rate":[41280623593.4],"rate_total":41280623593.4,"final":true,"errors_total":0}
+{"type":"done","t":2.027,"test":"cpu","reason":"duration","seconds":2.027,"errors":0,"result":"pass"}

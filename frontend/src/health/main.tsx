@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { useEffect, useState } from 'react';
-import { confirmOperation, errorMessage, queryStatus, readOperation } from '../shared.ts';
+import { confirmOperation, errorMessage, queryStatus, readOperation, sendJson } from '../shared.ts';
 import './health.css';
 
 type Status = 'pending' | 'running' | 'pass' | 'warning' | 'error' | 'unknown' | 'not_applicable';
@@ -26,6 +26,8 @@ function HealthPage() {
     const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
     const [sensors, setSensors] = useState<Sensors | null>(null);
     const [starting, setStarting] = useState(false);
+    const [exporting, setExporting] = useState(false);
+    const [openingDirectory, setOpeningDirectory] = useState(false);
     const [installing, setInstalling] = useState(false);
     const [message, setMessage] = useState('');
     const [autoExport, setAutoExport] = useState(false);
@@ -107,18 +109,23 @@ function HealthPage() {
         finally { setInstalling(false); }
     }
 
-    async function downloadReport() {
-        if (!snapshot) return;
+    async function exportReport() {
+        if (!snapshot || !reportReady || exporting) return;
+        setExporting(true);
+        setMessage('');
         try {
-            const response = await fetch(`/api/v1/health/report/${snapshot.run_id}?format=${format}`, { cache: 'no-store' });
-            if (!response.ok) throw new Error((await response.json()).message || '报告导出失败');
-            const url = URL.createObjectURL(await response.blob());
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `Adlink-Health-${snapshot.run_id}.${format}`;
-            link.click();
-            window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
-        } catch (error) { setMessage(errorMessage(error)); }
+            const { path } = await sendJson<{ path: string }>(`health/report/${snapshot.run_id}/export`, 'POST', { format });
+            setMessage(`报告已保存至 ${path}`);
+        } catch (error) { setMessage(`报告导出失败。${errorMessage(error)}`); }
+        finally { setExporting(false); }
+    }
+
+    async function openReportDirectory() {
+        setOpeningDirectory(true);
+        try {
+            await sendJson('health/open-report-directory', 'POST', {});
+        } catch (error) { setMessage(`无法打开报告目录。${errorMessage(error)}`); }
+        finally { setOpeningDirectory(false); }
     }
 
     const sortedItems = snapshot?.items.slice().sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status)) ?? [];
@@ -144,10 +151,13 @@ function HealthPage() {
                         自动导出报告
                     </label>
                     <div className="health-report-controls">
-                        <select aria-label="报告格式" value={format} disabled={!reportReady} onChange={event => setFormat(event.target.value as typeof format)}>
+                        <select aria-label="报告格式" value={format} disabled={!reportReady || exporting} onChange={event => setFormat(event.target.value as typeof format)}>
                             {formats.map(option => <option key={option} value={option}>{option.toUpperCase()}</option>)}
                         </select>
-                        <button className="btn btn-secondary" disabled={!reportReady} onClick={downloadReport}>导出报告</button>
+                        <button type="button" className="btn btn-secondary" disabled={!reportReady || exporting} onClick={exportReport}>
+                            {exporting ? '正在导出…' : '导出报告'}
+                        </button>
+                        <button type="button" className="btn btn-secondary" disabled={openingDirectory} onClick={openReportDirectory}>打开目录</button>
                     </div>
                     <button className="btn btn-primary" disabled={running || savingSettings || installing} onClick={start}>
                         {running ? '正在检查…' : snapshot ? '重新检查' : '开始检查'}
@@ -261,6 +271,16 @@ function pickReadings(detail: Record<string, unknown>, fields: string[]) {
 }
 
 const evidenceLabels: Record<string, string> = {
+    number: '磁盘编号', bus: '总线', media_type: '介质', size_bytes: '容量 (字节)', partition_style: '分区样式', partitions: '分区数',
+    sources: '数据来源', source: '来源', status: '状态', detail: '说明',
+    storage_status: 'Windows 存储可靠性状态', nvme_status: '原生 NVMe 状态', smartctl_status: 'smartctl 状态', smart_exit_status: 'smartctl 退出状态',
+    power_cycle_count: '通电次数', trim_supported: '支持 TRIM', predict_failure: '预测故障', critical_warning: 'NVMe 警告位',
+    spare_pct: '可用备用空间 (%)', estimated_spare_pct: '估算备用空间 (%)', spare_threshold_pct: '备用空间告警阈值 (%)',
+    reallocated_sectors: '重映射扇区', pending_sectors: '待处理扇区', offline_uncorrectable_sectors: '离线不可校正扇区',
+    retired_blocks: '已退役块', grown_bad_blocks: '新增坏块', program_failures: '闪存编程失败', erase_failures: '闪存擦除失败',
+    uncorrected: '已报告的不可校正错误', reported_uncorrected: '已报告的不可校正错误', interface_crc_errors: '接口 CRC 错误',
+    read_uncorrected: '不可校正读取错误', write_uncorrected: '不可校正写入错误', nand_bytes_written: '闪存累计写入 (字节)',
+    ata_errors: 'ATA 错误日志计数', error_log_count: 'ATA 错误日志计数', error_log_entries: 'NVMe 错误日志条数',
     devices: '设备', disks: '磁盘', modules: '内存条', processors: '处理器', adapters: '显卡', licenses: '授权', events: '事件',
     name: '名称', model: '型号', vendor: '厂商', version: '版本', firmware: '固件', board: '主板', released: '发布日期',
     code: '问题码', meaning: '含义', identifier: '标识', revision: '修订号', slot: '插槽', bank: '插槽组',
@@ -274,7 +294,7 @@ const evidenceLabels: Record<string, string> = {
 
 function Evidence({value}: {value: unknown}) {
     if (Array.isArray(value)) return value.length ? <ol>{value.map((item, i) => <li key={i}><Evidence value={item} /></li>)}</ol> : <span>无记录</span>;
-    if (value !== null && typeof value === 'object') return <dl className="health-evidence">{Object.entries(value).map(([key, item]) => <div key={key}><dt>{evidenceLabels[key] ?? key.replaceAll('_', ' ')}</dt><dd><Evidence value={item} /></dd></div>)}</dl>;
+    if (value !== null && typeof value === 'object') return <dl className="health-evidence">{Object.entries(value).filter(([key]) => key !== 'metric_sources').map(([key, item]) => <div key={key}><dt>{evidenceLabels[key] ?? key.replaceAll('_', ' ')}</dt><dd><Evidence value={item} /></dd></div>)}</dl>;
     return <span>{value == null ? '未读取' : typeof value === 'boolean' ? value ? '是' : '否' : String(value)}</span>;
 }
 

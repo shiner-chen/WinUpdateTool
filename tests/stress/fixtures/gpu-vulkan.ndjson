@@ -1,0 +1,6 @@
+{"event":"device","api":"vulkan","mode":"game","name":"Intel(R) UHD Graphics 730","rt":false,"rt_note":"no VK_KHR_acceleration_structure","async_compute":"shared with graphics (no second queue)","res":"2560x1440","grid":1024}
+{"event":"info","api":"vulkan","msg":"no ray tracing on this device (no VK_KHR_acceleration_structure): the compute queue runs the FP32/memory load instead"}
+{"event":"status","api":"vulkan","mode":"game","elapsed_s":1.0,"fps":5.0,"layers":3,"dispatch_per_s":7.0,"compute":"fp32+memory","checks":0,"errors":0,"raster_checks":0,"compute_checks":0,"rt_checks":0,"raster_errors":0,"compute_errors":0,"rt_errors":0}
+{"event":"status","api":"vulkan","mode":"game","elapsed_s":2.0,"fps":6.9,"layers":2,"dispatch_per_s":5.9,"compute":"fp32+memory","checks":0,"errors":0,"raster_checks":0,"compute_checks":0,"rt_checks":0,"raster_errors":0,"compute_errors":0,"rt_errors":0}
+{"event":"status","api":"vulkan","mode":"game","elapsed_s":3.0,"fps":10.0,"layers":1,"dispatch_per_s":10.0,"compute":"fp32+memory","checks":0,"errors":0,"raster_checks":0,"compute_checks":0,"rt_checks":0,"raster_errors":0,"compute_errors":0,"rt_errors":0}
+{"event":"done","api":"vulkan","mode":"game","elapsed_s":4.2,"frames":32,"dispatches":34,"checks":2,"errors":0,"raster_errors":0,"compute_errors":0,"rt_errors":0}

@@ -92,13 +92,15 @@ async fn change_configuration(
 }
 
 #[get("/system/performance")]
-async fn live_performance(req: HttpRequest) -> HttpResponse {
+async fn live_performance(req: HttpRequest, process: Option<web::Data<crate::services::monitor_process::MonitorProcess>>) -> HttpResponse {
     if !is_local_request(&req) {
         return HttpResponse::Forbidden().finish();
     }
     #[cfg(windows)]
     {
-        match web::block(crate::maintenance::sample_resources).await {
+        let Some(process) = process else { return HttpResponse::ServiceUnavailable().finish(); };
+        match actix_web::rt::spawn(async move { crate::maintenance::resource_sample(&process).await })
+            .await.map_err(anyhow::Error::from).and_then(|result| result) {
             Ok(data) => HttpResponse::Ok()
                 .insert_header(("Cache-Control", "no-store"))
                 .json(ApiResponse::ok("已采集实时资源", data)),
@@ -113,7 +115,7 @@ async fn live_performance(req: HttpRequest) -> HttpResponse {
 }
 
 #[get("/system/monitor")]
-async fn monitor(req: HttpRequest) -> HttpResponse {
+async fn monitor(req: HttpRequest, process: Option<web::Data<crate::services::monitor_process::MonitorProcess>>) -> HttpResponse {
     if !is_local_request(&req) {
         return HttpResponse::Forbidden().finish();
     }
@@ -125,6 +127,16 @@ async fn monitor(req: HttpRequest) -> HttpResponse {
     // Keep the guard alive if the client leaves while Windows is still collecting data.
     let task = actix_web::rt::spawn(async move {
         let _guard = guard;
+        #[cfg(windows)]
+        if let Some(process) = process.filter(|_| crate::services::monitor_process::sensor_available()) {
+            return match crate::maintenance::storage_sample(&process).await {
+                Ok(data) => (actix_web::http::StatusCode::OK, ApiResponse::ok("系统监测已采集", data)),
+                Err(error) => {
+                    tracing::warn!(%error, "系统监测采集失败");
+                    (actix_web::http::StatusCode::SERVICE_UNAVAILABLE, ApiResponse::err(error.to_string()))
+                }
+            };
+        }
         run_query(Query::HardwareMonitor).await
     });
     match task.await {
