@@ -144,6 +144,15 @@
     font-variant-numeric: tabular-nums;
 }
 .monitor-chart-time strong { color: #175791; }
+.monitor-sensor-details { margin-top: 12px; border: 1px solid #dce6ef; border-radius: 8px; background: #fff; }
+.monitor-sensor-details summary { padding: 11px 14px; color: #304b61; font-weight: 600; cursor: pointer; }
+.monitor-sensor-groups { display: grid; gap: 10px; padding: 0 12px 12px; }
+.monitor-sensor-group { min-width: 0; border: 1px solid #dce6ef; border-radius: 6px; overflow: hidden; }
+.monitor-sensor-group h4 { margin: 0; padding: 8px 14px; background: #eef4f9; color: #304b61; font-size: 13px; }
+.monitor-sensor-scroll { overflow-x: auto; }
+.monitor-sensor-details table { width: 100%; border-collapse: collapse; text-align: left; }
+.monitor-sensor-details th, .monitor-sensor-details td { padding: 7px 14px; border-top: 1px solid #e4ebf2; font-size: 12px; }
+.monitor-sensor-details td:nth-child(3) { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .monitor-chart-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .monitor-chart {
     min-width: 0;

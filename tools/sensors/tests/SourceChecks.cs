@@ -5,6 +5,11 @@ internal static class SourceChecks
 {
     internal static void Run()
     {
+        Check(HardwareSensors.CoreNumber("CPU Core #1") == 1, "Intel core temperature and VID share a physical core number.");
+        Check(HardwareSensors.CoreNumber("Core #12") == 12, "Core numbers are parsed without a CPU prefix.");
+        Check(HardwareSensors.CoreNumber("CPU Core #1 Distance to TjMax") is null, "Distance to TjMax is distinct from temperature.");
+        Check(HardwareSensors.CoreNumber("Core Max") is null && HardwareSensors.CoreNumber("CPU Package") is null,
+            "Aggregate temperatures are excluded from per-core readings.");
         var stable = Guid.NewGuid();
         var reset = Guid.NewGuid();
         var missing = Guid.NewGuid();

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using LibreHardwareMonitor.Hardware;
 
@@ -41,6 +42,16 @@ internal sealed class HardwareSensors : IDisposable
                         firstCpu = false;
                         devices.Add(new(cpuId, "cpu", device.Name));
                         readings.AddRange(Cpu(device.Sensors, cpuId, stamp));
+                        AddCpuCoreReadings(device, cpuId, stamp, readings, devices);
+                        break;
+                    case HardwareType.Memory:
+                        if (id.StartsWith("/memory/dimm/", StringComparison.Ordinal))
+                        {
+                            var temperature = device.Sensors.FirstOrDefault(sensor => sensor.SensorType == SensorType.Temperature &&
+                                sensor.Name.StartsWith("DIMM #", StringComparison.OrdinalIgnoreCase));
+                            devices.Add(new(id, "dimm", device.Name));
+                            readings.Add(Read("dimm_temperature", id, "°C", stamp, temperature is null ? null : Value(temperature)));
+                        }
                         break;
                     case HardwareType.GpuNvidia:
                     case HardwareType.GpuAmd:
@@ -73,7 +84,7 @@ internal sealed class HardwareSensors : IDisposable
 
     private static Computer Open()
     {
-        var instance = new Computer { IsCpuEnabled = true, IsGpuEnabled = true, IsMotherboardEnabled = true, IsControllerEnabled = true };
+        var instance = new Computer { IsCpuEnabled = true, IsGpuEnabled = true, IsMotherboardEnabled = true, IsControllerEnabled = true, IsMemoryEnabled = true };
         try { instance.Open(); }
         catch { instance.Close(); throw; }
         return instance;
@@ -86,6 +97,38 @@ internal sealed class HardwareSensors : IDisposable
     }
 
     private static IEnumerable<ISensor> FlattenSensors(IHardware device) => device.Sensors.Concat(device.SubHardware.SelectMany(FlattenSensors));
+
+    internal static int? CoreNumber(string name)
+    {
+        if (name.StartsWith("CPU ", StringComparison.OrdinalIgnoreCase)) name = name[4..];
+        const string prefix = "Core #";
+        return name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
+            int.TryParse(name.AsSpan(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+            ? number : null;
+    }
+
+    private static void AddCpuCoreReadings(IHardware cpu, string id, long stamp, List<Reading> readings, List<MonitorDevice> devices)
+    {
+        bool intel = cpu.Identifier.ToString().StartsWith("/intelcpu/", StringComparison.Ordinal);
+        var coreSensors = cpu.Sensors
+            .Where(sensor => sensor.SensorType == SensorType.Temperature || (intel && sensor.SensorType == SensorType.Voltage))
+            .Select(sensor => (Sensor: sensor, Number: CoreNumber(sensor.Name)))
+            .Where(entry => entry.Number.HasValue)
+            .GroupBy(entry => entry.Number!.Value)
+            .OrderBy(group => group.Key);
+        foreach (var core in coreSensors)
+        {
+            string coreId = $"{id}/core/{core.Key}";
+            devices.Add(new(coreId, "cpu_core", $"{cpu.Name} · Core #{core.Key}"));
+            foreach (var group in core.GroupBy(entry => entry.Sensor.SensorType))
+            {
+                bool temperature = group.Key == SensorType.Temperature;
+                var value = group.Select(entry => Value(entry.Sensor)).OfType<double>().FirstOrDefault(double.NaN);
+                readings.Add(Read(temperature ? "cpu_core_temperature" : "cpu_core_vid", coreId,
+                    temperature ? "°C" : "V", stamp, double.IsFinite(value) ? value : null));
+            }
+        }
+    }
 
     private static IEnumerable<Reading> Cpu(ISensor[] sensors, string id, long stamp)
     {

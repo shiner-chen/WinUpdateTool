@@ -131,7 +131,7 @@ function MonitorPage({ active }: { active: boolean }) {
                     </select>
                 </label>}
             </div>}
-            <LiveMetrics key={windowType} snapshot={shownChart} windowType={windowType} gpu={gpu?.id} disk={disk?.id}
+            <LiveMetrics key={windowType} snapshot={shownChart} windowType={windowType} gpu={gpu?.id} disk={disk?.id} machine={machine}
                 loading={!live.loaded || (online && !shownChart)} online={online || (!!legacy.snapshot && !legacy.error)} />
         </section>
         {overlay.settings}

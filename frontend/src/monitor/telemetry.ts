@@ -53,7 +53,7 @@ export function readingFor(snapshot: Telemetry | undefined, metric: string, devi
 
 export function formatReading(value: number | null | undefined, unit = '') {
     if (value == null || !Number.isFinite(value)) return '—';
-    return value.toLocaleString('zh-CN', { maximumFractionDigits: 1 }) + (unit === '%' || !unit ? unit : ' ' + unit);
+    return value.toLocaleString('zh-CN', { maximumFractionDigits: unit === 'V' ? 3 : 1 }) + (unit === '%' || !unit ? unit : ' ' + unit);
 }
 
 export function sampleTime(time: number | null | undefined) {
