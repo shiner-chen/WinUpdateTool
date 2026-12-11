@@ -6,6 +6,7 @@ export const categories = {
   hardware_driver: '硬件与驱动异常',
 } as const
 
+export type EventLog = 'System' | 'Application'
 export type Category = keyof typeof categories
 export type WindowRange = { start: number; end: number }
 export type Counts = Record<Category, number>

@@ -9,10 +9,10 @@ use std::time::Duration;
 use crate::models::response::ScriptResult;
 
 #[cfg(windows)]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+pub(crate) const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 #[cfg(windows)]
-fn powershell() -> Result<PathBuf> {
+pub(crate) fn windows_system_directory() -> Result<PathBuf> {
     use std::{ffi::OsString, os::windows::ffi::OsStringExt};
     use windows::Win32::System::SystemInformation::GetSystemDirectoryW;
 
@@ -21,8 +21,12 @@ fn powershell() -> Result<PathBuf> {
     if count == 0 || count >= directory.len() {
         return Err(io::Error::new(io::ErrorKind::NotFound, "无法定位 Windows 系统目录").into());
     }
-    let executable = PathBuf::from(OsString::from_wide(&directory[..count]))
-        .join(r"WindowsPowerShell\v1.0\powershell.exe");
+    Ok(PathBuf::from(OsString::from_wide(&directory[..count])))
+}
+
+#[cfg(windows)]
+fn powershell() -> Result<PathBuf> {
+    let executable = windows_system_directory()?.join(r"WindowsPowerShell\v1.0\powershell.exe");
     if !executable.is_file() {
         return Err(io::Error::new(io::ErrorKind::NotFound, "Windows PowerShell 5.1 不可用").into());
     }

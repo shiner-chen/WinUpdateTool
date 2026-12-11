@@ -24,6 +24,13 @@ $sources = @(foreach ($name in 'Win32_OperatingSystem','Win32_ComputerSystem','W
     } catch { Get-DiagnosticError $name $_ }
 })
 try {
+    $path = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+    $version = Get-ItemProperty -LiteralPath $path
+    if ($version.PSObject.Properties['UBR']) { $machine.build_revision = $version.UBR }
+    if ($version.PSObject.Properties['DisplayVersion']) { $machine.windows_release = $version.DisplayVersion }
+    $sources += @{ source = 'WindowsVersion'; status = 'read' }
+} catch { $sources += Get-DiagnosticError 'WindowsVersion' $_ }
+try {
     $drive = [IO.DriveInfo]::new($env:SystemDrive)
     $machine.disk = @{ name = $drive.Name; free_bytes = $drive.AvailableFreeSpace; total_bytes = $drive.TotalSize }
     $sources += @{ source = 'system_disk'; status = 'read' }

@@ -54,7 +54,9 @@ impl ScanSnapshot {
             .map(|event| event.message.as_ref().map_or(0, String::len)
                 + event.fields.iter().map(|(key,value)| key.len() + value.len()).sum::<usize>()
                 + 256).sum();
-        (text_bytes as u64).saturating_mul(16).saturating_add(2 * 1024 * 1024)
+        (text_bytes as u64).saturating_mul(16)
+            .saturating_add((self.overview.to_string().len() as u64).saturating_mul(8))
+            .saturating_add(2 * 1024 * 1024)
     }
 
     #[cfg(test)]
@@ -170,7 +172,7 @@ pub async fn scan(days: u16) -> ScanResult {
     system_args.extend(["-Days".into(), days.to_string()]);
     let mut application_args = args(window.start, "-Channel", "Application");
     application_args.extend(["-Days".into(), days.to_string()]);
-    let (system, application, updates, drivers, overview, dumps, power, installed_drivers) = tokio::join!(
+    let (system, application, updates, drivers, overview, dumps, power, hardware) = tokio::join!(
         collect("System", "diagnostic/events.ps1", system_args),
         collect("Application", "diagnostic/events.ps1", application_args),
         collect("update", "diagnostic/changes.ps1", args(window.start - 604800, "-Kind", "update")),
@@ -178,10 +180,10 @@ pub async fn scan(days: u16) -> ScanResult {
         collect_query("machine", Query::SystemInfo),
         collect_query("dump", Query::DumpType),
         collect("power", "power/query-status.ps1", vec![]),
-        collect("installed_drivers", "driver/driver-list.ps1", vec![]),
+        collect_query("hardware", Query::HardwareInfo),
     );
     let mut sources = Vec::<Value>::new();
-    for part in [&system,&application,&updates,&drivers,&overview,&dumps,&power,&installed_drivers] {
+    for part in [&system,&application,&updates,&drivers,&overview,&dumps,&power,&hardware] {
         sources.extend(records(part, "sources")?);
     }
     let mut events = collected_records(&system, "events", "System", "事件", &mut sources);
@@ -198,7 +200,13 @@ pub async fn scan(days: u16) -> ScanResult {
     let dump_files: Vec<DumpFile> = records(&dumps, "dumps")?;
     Ok(Arc::new(ScanSnapshot {
         id: Uuid::new_v4().to_string(), window, analysis, sources,
-        overview: json!({"machine":overview["machine"],"power":power,"drivers":installed_drivers["drivers"]}),
+        overview: json!({
+            "machine": overview["machine"],
+            "power": power,
+            "hardware": hardware["hardware"],
+            "drivers": hardware["drivers"],
+            "tool_version": env!("CARGO_PKG_VERSION"),
+        }),
         changes, dump_type: dumps["current_type"].clone(),
         dumps: dump_files.into_iter().map(|file| (Uuid::new_v4().to_string(), file)).collect(),
     }))

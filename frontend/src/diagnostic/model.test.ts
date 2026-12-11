@@ -13,3 +13,8 @@ test('filtering honors a half-open bucket and leaves the scan and export scope i
     {scan_id:'scan',output_path:'C:/Reports',dump_ids:[]})
   assert.equal(scan.incidents.length, 3)
 })
+
+test('export includes only the selected Windows event channels', () => {
+  assert.deepEqual(exportRequest('scan', 'C:/Reports', ['dump'], ['System', 'Application']),
+    {scan_id:'scan',output_path:'C:/Reports',dump_ids:['dump'],event_logs:['System','Application']})
+})

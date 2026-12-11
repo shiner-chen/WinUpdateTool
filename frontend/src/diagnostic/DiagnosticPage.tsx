@@ -3,7 +3,7 @@ import { chooseDirectory, diagnosticRequest, exportDiagnostics } from './api.ts'
 import { exportRequest, visibleIncidents } from './model.ts'
 import { savedDirectory, saveDirectory } from '../settings.ts'
 import { categories } from './types.ts'
-import type { Category, DumpOverview, ExportResult, Overview, Scan, Source, WindowRange } from './types.ts'
+import type { Category, DumpOverview, EventLog, ExportResult, Overview, Scan, Source, WindowRange } from './types.ts'
 
 const categoryKeys = Object.keys(categories) as Category[]
 const categoryIcons: Record<Category, string> = {
@@ -12,6 +12,9 @@ const categoryIcons: Record<Category, string> = {
 const sourceLabels: Record<string, string> = {
   read: '已读取', empty: '无记录', partial_history: '历史覆盖有限', denied: '权限不足',
   missing: '来源缺失', failed: '读取失败', limited: '达到采集上限', partial: '部分记录不可读',
+}
+const eventLogLabels: Record<EventLog, string> = {
+  System: '系统事件日志（System）', Application: '应用程序事件日志（Application）',
 }
 const dumpLabels: Record<string, string> = {
   none: '关闭', small: '小内存转储', complete: '完整内存转储', kernel: '内核转储',
@@ -52,9 +55,9 @@ export function DiagnosticPage() {
   const directoryInput = useRef<HTMLInputElement>(null)
   const [directory, setDirectory] = useState(() => savedDirectory('diagnostics'))
   const [dumpIds, setDumpIds] = useState<string[]>([])
+  const [eventLogs, setEventLogs] = useState<EventLog[]>([])
   const [browsing, setBrowsing] = useState(false)
   const [exporting, setExporting] = useState(false)
-  const [savingDirectory, setSavingDirectory] = useState(false)
   const [exportNotice, setExportNotice] = useState('')
   const [exportResult, setExportResult] = useState<ExportResult>()
 
@@ -83,6 +86,7 @@ export function DiagnosticPage() {
       setCategory(null)
       setBucket(null)
       setDumpIds([])
+      setEventLogs([])
       setExportOpen(false)
       setExportNotice('')
       setExportResult(undefined)
@@ -98,7 +102,10 @@ export function DiagnosticPage() {
     setExportNotice('')
     try {
       const chosen = await chooseDirectory(directory)
-      if (chosen !== null) setDirectory(chosen)
+      if (chosen === null) return
+      setExportNotice('正在保存目录…')
+      await saveDirectory('diagnostics', chosen)
+      setExportNotice('诊断包导出目录已更新。')
     } catch (error) {
       setExportNotice(error instanceof Error ? error.message : String(error))
     } finally {
@@ -113,7 +120,7 @@ export function DiagnosticPage() {
     setExportResult(undefined)
     setExportNotice('正在准备诊断包…')
     try {
-      setExportResult(await exportDiagnostics<ExportResult>(exportRequest(scan.scan_id, directory.trim(), dumpIds), setExportNotice))
+      setExportResult(await exportDiagnostics<ExportResult>(exportRequest(scan.scan_id, directory.trim(), dumpIds, eventLogs), setExportNotice))
       setExportNotice('诊断包已导出')
     } catch (error) {
       setExportNotice(error instanceof Error ? error.message : String(error))
@@ -122,21 +129,8 @@ export function DiagnosticPage() {
     }
   }
 
-  async function saveExportDirectory() {
-    setSavingDirectory(true)
-    setExportNotice('正在保存目录…')
-    try {
-      await saveDirectory('diagnostics', directory)
-      setExportNotice('目录已保存。')
-    } catch (error) {
-      setExportNotice('保存目录失败。' + (error instanceof Error ? error.message : String(error)))
-    } finally {
-      setSavingDirectory(false)
-    }
-  }
-
   const machine = overview?.machine
-  const busy = scanning || exporting || browsing || savingDirectory
+  const busy = scanning || exporting || browsing
   const incomplete = scan?.sources.some(source => !['read','empty'].includes(source.status))
   const events = scan ? visibleIncidents(scan.incidents, category, bucket) : []
   const visible = new Map(events.map(item => [item.id, item]))
@@ -163,13 +157,21 @@ export function DiagnosticPage() {
     {notice && <p role="alert" className="diag-notice">{notice}</p>}
     {exportOpen && scan && <section className="card" id="diagnostic-export">
       <h2 className="card-title">导出诊断包</h2>
-      <p>{date(scan.window.start)} 至 {date(scan.window.end)} · 预计 {size(estimated)}</p>
+      <p>{date(scan.window.start)} 至 {date(scan.window.end)} · 预计 {size(estimated)}{eventLogs.length > 0 && '（另加所选事件日志）'}</p>
       <form onSubmit={saveReport}>
         <div className="diag-toolbar">
           <label>保存目录 <input ref={directoryInput} value={directory} required disabled={busy} onChange={event => setDirectory(event.target.value)}/></label>
           <button className="btn btn-secondary" type="button" disabled={busy} onClick={browse}>浏览…</button>
-          <button className="btn btn-secondary" type="button" disabled={busy || !directory.trim()} onClick={saveExportDirectory}>保存目录</button>
         </div>
+        <fieldset>
+          <legend>附带 Windows 事件日志</legend>
+          <p>导出扫描时间范围内所选通道的事件，可用事件查看器打开。</p>
+          {(Object.keys(eventLogLabels) as EventLog[]).map(channel => <label key={channel} className="diag-check">
+            <input type="checkbox" disabled={busy} checked={eventLogs.includes(channel)} onChange={event =>
+              setEventLogs(event.target.checked ? [...eventLogs, channel] : eventLogs.filter(value => value !== channel))}/>
+            {eventLogLabels[channel]}
+          </label>)}
+        </fieldset>
         {Object.entries(scan.dumps).length > 0 && <fieldset>
           <legend>附带转储文件</legend>
           <p>转储可能包含进程或系统内存数据。</p>

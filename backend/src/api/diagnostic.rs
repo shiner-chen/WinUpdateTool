@@ -3,7 +3,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::script::{is_local_request, run_script_request, MaintenanceLock};
-use crate::{diagnostic::scans::{self, ScanStore}, maintenance::Query, models::response::ApiResponse};
+use crate::{diagnostic::{export::EventLog, scans::{self, ScanStore}}, maintenance::Query, models::response::ApiResponse};
 
 #[get("/diagnostic/overview")]
 async fn overview(req: HttpRequest) -> HttpResponse {
@@ -64,6 +64,8 @@ struct ExportRequest {
     output_path: std::path::PathBuf,
     #[serde(default)]
     dump_ids: Vec<String>,
+    #[serde(default)]
+    event_logs: Vec<EventLog>,
 }
 
 #[post("/diagnostic/export")]
@@ -89,7 +91,7 @@ async fn export(
     actix_web::rt::task::spawn_blocking(move || {
         let _guard = guard;
         let emit = |message| { let _ = send.send(json!({"type":"log","message":message})); };
-        let (status, result) = match export_snapshot(&snapshot, &body.output_path, &body.dump_ids, emit) {
+        let (status, result) = match export_snapshot(&snapshot, &body.output_path, &body.dump_ids, &body.event_logs, emit) {
             Ok(result) => (200, json!({"success":true,"message":"诊断包已导出","data":result})),
             Err(error) => {
                 let (status, code, message) = match error {

@@ -1,4 +1,4 @@
-import type { Category, WindowRange } from './types.ts'
+import type { Category, EventLog, WindowRange } from './types.ts'
 
 export function visibleIncidents<T extends { category: Category; time: number }>(
   incidents: readonly T[], category: Category | null, bucket: WindowRange | null,
@@ -9,6 +9,9 @@ export function visibleIncidents<T extends { category: Category; time: number }>
   )
 }
 
-export function exportRequest(scanId: string, directory: string, dumps: readonly string[]) {
-  return { scan_id: scanId, output_path: directory, dump_ids: [...dumps] }
+export function exportRequest(scanId: string, directory: string, dumps: readonly string[], logs: readonly EventLog[] = []) {
+  return {
+    scan_id: scanId, output_path: directory, dump_ids: [...dumps],
+    ...(logs.length ? { event_logs: [...logs] } : {}),
+  }
 }
