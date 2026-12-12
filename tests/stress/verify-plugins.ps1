@@ -1,15 +1,11 @@
 #Requires -Version 5.1
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$PluginDirectory)
+param([string]$PluginDirectory)
 
 $ErrorActionPreference = 'Stop'
-$manifest = Get-Content -LiteralPath "$PSScriptRoot/../../tools/manifest.json" -Raw | ConvertFrom-Json
+$toolsRoot = Join-Path $PSScriptRoot '../../tools'
+$manifest = Get-Content -LiteralPath (Join-Path $toolsRoot 'manifest.json') -Raw | ConvertFrom-Json
 if ($manifest.version -ne 1) { throw 'Unexpected plugin manifest version.' }
-
-function Test-PluginHash($component, [string]$expected) {
-    $path = Join-Path $PluginDirectory ([IO.Path]::GetFileName($component.entrypoint))
-    (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -eq $expected
-}
 
 function Read-Probe([string]$name) {
     Get-Content -LiteralPath "$PSScriptRoot/fixtures/$name.ndjson" | ConvertFrom-Json
@@ -18,13 +14,17 @@ function Read-Probe([string]$name) {
 $validation = @(foreach ($component in $manifest.components) {
     foreach ($artifact in $component.artifacts | Where-Object distribution -eq 'validation') { $artifact }
 })
-foreach ($component in $validation) {
-    if (!(Test-PluginHash $component $component.files[0].sha256)) { throw "Hash mismatch for $($component.entrypoint)." }
-    $differentHash = '0' * 64
-    if (Test-PluginHash $component $differentHash) { throw "Invalid hash accepted for $($component.id)." }
-    $bytes = [IO.File]::ReadAllBytes((Join-Path $PluginDirectory ([IO.Path]::GetFileName($component.entrypoint))))
+foreach ($artifact in $validation) {
+    $path = if ($PluginDirectory) {
+        Join-Path $PluginDirectory ([IO.Path]::GetFileName($artifact.entrypoint))
+    } else {
+        Join-Path $toolsRoot $artifact.entrypoint
+    }
+    $expected = ($artifact.files | Where-Object path -eq $artifact.entrypoint).sha256
+    if ((Get-FileHash -LiteralPath $path).Hash -ne $expected) { throw "Hash mismatch for $path." }
+    $bytes = [IO.File]::ReadAllBytes($path)
     $header = [BitConverter]::ToInt32($bytes, 60)
-    if ([BitConverter]::ToUInt16($bytes, $header + 4) -ne 0x8664) { throw "Expected x64 for $($component.id)." }
+    if ([BitConverter]::ToUInt16($bytes, $header + 4) -ne 0x8664) { throw "Expected x64 for $path." }
 }
 
 $engine = $manifest.components | Where-Object id -eq 'stresslab-engine'

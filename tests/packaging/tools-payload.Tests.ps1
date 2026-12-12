@@ -65,6 +65,19 @@ try {
     } catch {
         if ($_.Exception.Message -notmatch 'unavailable for win-arm64') { throw }
     }
+    $stressTools = Join-Path $workspace 'stress-payload'
+    Copy-StressToolsPayload -ToolsRoot $repoTools -Destination $stressTools `
+        -Inputs @{ presentmon = (Join-Path $repoTools 'presentmon/PresentMon.exe') } `
+        -Controller (Join-Path $workspace 'adlink-sensors.exe')
+    $stressManifest = Get-Content -LiteralPath (Join-Path $stressTools 'manifest.json') -Raw | ConvertFrom-Json
+    foreach ($id in 'presentmon','stresslab-engine','gpu-power-helper','memtest-vulkan') {
+        if ($id -notin $stressManifest.components.id) { throw "Missing $id in the x64 stress payload." }
+    }
+    foreach ($file in 'stress/adlink-stress.exe','stresslab/LICENSE','stresslab/THIRD_PARTY_LICENSES',
+        'stresslab/win-x64/stresslab-engine.exe','stresslab/win-x64/gpu_power_helper.exe',
+        'memtest-vulkan/win-x64/memtest_vulkan_v0.5.0.exe','presentmon/PresentMon.exe','presentmon/LICENSE.txt') {
+        if (!(Test-Path -LiteralPath (Join-Path $stressTools $file) -PathType Leaf)) { throw "Missing $file in the x64 stress payload." }
+    }
     'Platform selection, sensor architecture, source files and SHA-256 tests passed.'
 } finally {
     $resolved = (Resolve-Path -LiteralPath $workspace).ProviderPath

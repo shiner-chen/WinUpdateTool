@@ -1,9 +1,10 @@
-﻿#Requires -Version 5.1
+#Requires -Version 5.1
 [CmdletBinding()]
 param(
     [string]$DotNet = 'dotnet.exe',
     [string]$PawnIoInstaller,
     [ValidateSet('x64', 'arm64')][string]$Architecture = 'x64',
+    [switch]$Offline,
     [string]$OutputDirectory
 )
 $ErrorActionPreference = 'Stop'
@@ -15,7 +16,13 @@ if ($PawnIoInstaller -and ((Get-FileHash -LiteralPath $PawnIoInstaller -Algorith
     throw 'The sensor package requires the signed PawnIO 2.2.0 release installer.'
 }
 $project = Join-Path $repo 'tools\sensors\AdlinkSensors.csproj'
-& $DotNet publish $project -c Release -r "win-$Architecture" --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o $OutputDirectory
+$publishArgs = @('publish', $project, '-c', 'Release', '-r', "win-$Architecture", '--self-contained', 'true',
+    '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true', '-o', $OutputDirectory)
+if ($Offline) {
+    $localSource = (New-Item -ItemType Directory -Path $OutputDirectory -Force).FullName
+    $publishArgs += @('--source', $localSource, '-p:NuGetAudit=false')
+}
+& $DotNet @publishArgs
 if ($LASTEXITCODE) { throw "Sensor publish failed ($LASTEXITCODE)." }
 if ($PawnIoInstaller) {
     Copy-Item -LiteralPath $PawnIoInstaller -Destination (Join-Path $OutputDirectory 'PawnIO_setup.exe') -Force

@@ -9,11 +9,18 @@
 | Windows 10 或 11 | 使用 Windows PowerShell 5.1 执行下文命令 |
 | Git | 获取项目源码。[下载 Git for Windows](https://git-scm.com/download/win) |
 | Node.js 24 LTS | 按构建机架构安装。安装包随附 npm，下文使用 `npm.cmd`。[下载 Node.js](https://nodejs.org/en/download) |
-| Visual Studio Build Tools | 在 Visual Studio Installer 中选择「使用 C++ 的桌面开发」，并安装 Windows 10 或 11 SDK、目标架构对应的 MSVC 工具。使用 VS 2022 时选 v143。[下载 Build Tools](https://visualstudio.microsoft.com/downloads/) |
+| Visual Studio Build Tools | 安装 MSVC 和 Windows SDK，具体工作负载见下文。[下载 vs_BuildTools.exe](https://download.visualstudio.microsoft.com/download/pr/b56fea77-2133-4e37-9404-fb00a1e401b8/93badd0a5cd03cf0cd91b881a9c2e1f7513b5e7a8a698a2468bc2fa8b3de4f96/vs_BuildTools.exe) · [微软下载页](https://visualstudio.microsoft.com/downloads/) |
 | Rustup | 安装与构建机架构匹配的 Rust stable MSVC 工具链。[安装 Rust](https://rustup.rs/) |
+| .NET 10 SDK | 从源码构建 `adlink-sensors.exe` 和 `adlink-stress.exe`。[下载 .NET SDK 10.0.405（Windows x64）](https://dotnet.microsoft.com/zh-cn/download/dotnet/thank-you/sdk-10.0.405-windows-x64-installer) · [其他架构](https://dotnet.microsoft.com/download/dotnet/10.0) |
+| WiX Toolset 5 | 构建 MSI 时需要。确认 `wix.exe` 在 `PATH`，或在打包时指定 `-Wix`。[WiX 5.0.2 下载](https://github.com/wixtoolset/wix/releases/tag/v5.0.2) |
 | Microsoft Edge WebView2 | 开发时运行 Tauri 桌面窗口使用系统已安装的 WebView2。打包所需的固定版运行时见下文。[下载 WebView2](https://developer.microsoft.com/microsoft-edge/webview2/#download-section) |
 
-在 Visual Studio Installer 的「单个组件」中，按要生成的程序架构选择 C++ 工具。
+### 安装 Visual Studio Build Tools
+
+1. 运行 `vs_BuildTools.exe`，打开 Visual Studio Installer。如果已经安装 Build Tools，在对应实例旁点击「修改」。
+2. 在「工作负载」中勾选「使用 C++ 进行桌面开发」（Desktop development with C++）和「.NET 桌面生成工具」（.NET desktop build tools）。
+3. 在「单个组件」中确认已选中至少一个 Windows 10 或 Windows 11 SDK，并按下表选择对应目标架构的 MSVC 工具。使用 VS 2022 Build Tools 时选择 MSVC v143。
+4. 点击「安装」或「修改」，等待安装完成。[微软工作负载和组件说明](https://learn.microsoft.com/zh-cn/visualstudio/install/workload-component-id-vs-build-tools)
 
 | 目标 Windows | 安装的 MSVC 组件 | Rust 目标 |
 | --- | --- | --- |
@@ -21,6 +28,14 @@
 | x64 | MSVC C++ x64/x86 生成工具 | `x86_64-pc-windows-msvc` |
 
 ARM64 Windows 可以编译 x64 版。同时构建两个架构时，安装两套 MSVC 目标组件和 Windows SDK。Rustup 的宿主工具链按**构建机**架构选择，`rustup target add` 按**产物**架构添加目标标准库。
+
+### 安装 .NET 10 SDK
+
+在 x64 构建机上运行下载的 `dotnet-sdk-10.0.405-win-x64.exe`。使用 ARM64 构建机时，从上表的「其他架构」下载 Windows ARM64 SDK。安装后打开新的 Windows PowerShell，运行 `dotnet --list-sdks`，确认列表中有 `10.0.x`（例如 `10.0.405`）。
+
+一键构建脚本使用 `dotnet publish` 编译 `adlink-sensors`（`net10.0-windows`）和 `adlink-stress`（`net10.0`），因此构建机需安装 .NET 10 SDK。`10.0.405` 是上表提供的安装版本，项目未锁定到该补丁版本。两个助手都以自包含方式发布，运行所需的 .NET 运行时随助手一起交付。
+
+### 配置 Rust 目标
 
 安装后打开新的 Windows PowerShell，从仓库根目录执行以下命令。两条 `rustup toolchain install` 按当前 Windows 架构选一条。若之前使用过 GNU 工具链，进入 `backend` 后通过 `rustup show` 确认当前使用的是 `stable-…-pc-windows-msvc`。
 
@@ -73,6 +88,31 @@ $env:SCRIPTS_DIR = (Resolve-Path -LiteralPath ..\scripts).Path
 cargo run --locked --features desktop
 ```
 
+## 一键构建 x64 Portable 和 MSI
+
+按上文安装构建工具，并为 Rust 添加 `x86_64-pc-windows-msvc` 目标。首次构建需要联网恢复 npm、Cargo 和 NuGet 依赖。下载微软的 **x64 Fixed Version WebView2 Runtime CAB**，从仓库根目录执行以下命令。[WebView2 下载](https://developer.microsoft.com/microsoft-edge/webview2/#download-section)
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\installer\build-release.ps1 `
+  -WebView2Cab 'C:\Build\Microsoft.WebView2.FixedVersionRuntime.x64.cab'
+```
+
+命令中的 CAB 文件名请改为下载的实际文件名。已有解压目录时可改传 `-WebView2Directory 'C:\Build\WebView2\x64'`，该目录须直接包含 `msedgewebview2.exe`、`msedge.dll` 和运行时其余文件。把完整运行时解压到仓库的 `build-deps\WebView2\x64` 后，也可直接运行 `build-release.ps1`。固定运行时由构建机提供，两个包使用同一份运行时和语言资源。
+
+脚本发布两个自研 .NET 助手，构建前端、桌面程序和 CLI，并在 `dist/` 生成以下文件。MSI 文件名中的版本来自 `backend/Cargo.toml`。
+
+- `AdlinkMaintenanceTool-Portable-x64.zip`
+- `AdlinkMaintenanceTool_v<版本>_x64.msi`
+
+| 组件 | 构建输入 |
+| --- | --- |
+| `adlink-sensors.exe` | 来自 `tools/sensors/` 源码，使用 LibreHardwareMonitorLib 0.9.6 |
+| `adlink-stress.exe` | 来自 `tools/stress/` 源码，可用 `./installer/build-stress.ps1` 单独发布到 `backend/target/stress-win-x64/` |
+| StressLab CPU 引擎和 GPU helper、memtest_vulkan、PresentMon、smartmontools | 固定版本文件随仓库提供。打包按 `tools/manifest.json` 校验 SHA-256，并将许可证与二进制一起分发。StressLab 和 memtest_vulkan 用于 x64 压力测试验证。 |
+| PawnIO 2.2.0 | 可选。用 `-PawnIoInstaller` 传入官方签名的安装程序，脚本校验签名和 SHA-256。[上游发布](https://github.com/namazso/PawnIO.Setup/releases/tag/2.2.0) |
+
+可用 `-OutputDirectory` 指定输出目录。npm、Cargo、NuGet 所需缓存和 WebView2 CAB 或目录已准备好时，可加 `-Offline`。ARM64 MSI 使用下方的独立 MSI 命令。
+
 ## 编译 Release EXE
 
 先完成前端构建，再从仓库根目录进入 `backend`。按发布架构执行对应的构建命令。
@@ -97,11 +137,11 @@ cargo build --release --locked --features desktop --target x86_64-pc-windows-msv
 .\installer\build-portable.ps1 -WebView2Directory 'C:\Build\WebView2' -TrimWebView2Locales
 ```
 
-便携 ZIP 与 MSI 均按 `tools/manifest.json` 的目标平台选择第三方工具，并校验文件 SHA-256。`-PresentMonExecutable` 只适用于包含 x64 传感器组件的构建。包内 `tools/manifest.json` 列出此次实际分发的第三方工具。目录和 Linux 扩展约定见[跨平台工具管理](docs/superpowers/specs/2026-12-10-cross-platform-tools-design.md)。
+便携 ZIP 与 MSI 均按 `tools/manifest.json` 的目标平台选择第三方工具，并校验文件 SHA-256。`-PresentMonExecutable` 只适用于包含 x64 传感器组件的构建。独立打包脚本可通过 `-StressController` 使用 `build-stress.ps1` 输出的 x64 EXE，同时启用仓库内固定版本的压力测试插件。包内 `tools/manifest.json` 列出此次实际分发的第三方工具。目录和 Linux 扩展约定见[跨平台工具管理](docs/superpowers/specs/2026-12-10-cross-platform-tools-design.md)。
 
 ### 健康检查
 
-在侧栏打开「健康检查」，或运行 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\health\check.ps1`。CPU 温度采集使用独立传感器程序。构建 x64 组件需要 .NET 10 SDK。生成组件后将同一个目录传给便携包或 MSI 打包脚本的 `-SensorsDirectory`。常规检查只读，若随包提供官方 PawnIO 2.2.0 安装程序，页面会在缺少驱动时提供独立安装按钮。客户也可以从 PawnIO 官网获取安装器。随包传感器组件仅提供 x64 版本。采用 ARM64 或省略传感器组件的构建仍可运行其余检查。
+在侧栏打开「健康检查」，或运行 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\health\check.ps1`。CPU 温度采集使用独立传感器程序。构建 x64 组件需要 .NET 10 SDK。生成组件后将同一个目录传给便携包或 MSI 打包脚本的 `-SensorsDirectory`。常规检查只读，若随包提供官方 PawnIO 2.2.0 安装程序，页面会在缺少驱动时提供独立安装按钮。客户也可以从 PawnIO 官网获取安装器。一键发布包含 x64 传感器。独立构建 ARM64 MSI 时可使用 `build-sensors.ps1 -Architecture arm64`，再将输出目录传给 `-Arm64SensorsDirectory`。省略传感器组件的构建仍可运行其余检查。
 
 ```powershell
 .\installer\build-sensors.ps1 -OutputDirectory .\backend\target\health-sensors-x64
@@ -166,7 +206,7 @@ C:\Build\WebView2\
   -OutputDirectory '.\dist'
 ```
 
-只打包一个架构时，使用 `-Architecture arm64` 或 `-Architecture x64`，并准备相应运行时。WiX 已加入 `PATH` 时可省略 `-Wix`。npm 与 Cargo 所需依赖已缓存时，可加 `-Offline` 执行离线打包。
+只打包一个架构时，使用 `-Architecture arm64` 或 `-Architecture x64`，并准备相应运行时。WiX 已加入 `PATH` 时可省略 `-Wix`。已有 `backend/target/<Rust 目标>/release/` 的程序时，可加 `-SkipBuild`。使用 `-IncludeCli` 时，复用的构建需同时包含 `adlinkctl.exe`。npm 与 Cargo 所需依赖已缓存时，可加 `-Offline` 执行离线打包。
 
 输出文件为 `AdlinkMaintenanceTool_v<版本>_arm64.msi` 和 `AdlinkMaintenanceTool_v<版本>_x64.msi`，版本取自 `backend/Cargo.toml`。默认输出到 `dist/`，同名包会被覆盖。可用以下命令计算校验值。
 

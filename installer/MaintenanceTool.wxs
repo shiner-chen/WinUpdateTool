@@ -15,11 +15,19 @@
                                   WorkingDirectory="INSTALLFOLDER" />
                     </File>
                 </Component>
+                <?ifdef IncludeCli?>
+                <Component Id="Cli" Guid="*"><File Source="$(var.Payload)\adlinkctl.exe" /></Component>
+                <?endif?>
                 <Component Id="AdlinkModels" Guid="*"><File Source="$(var.Payload)\支持产品.psd1" /></Component>
                 <Directory Id="WebView2" Name="WebView2" />
                 <Directory Id="Tools" Name="tools">
                     <Component Id="ToolsManifest" Guid="*"><File Source="$(var.ToolsPayload)\manifest.json" /></Component>
                     <Directory Id="SmartmontoolsDirectory" Name="smartmontools" />
+                    <?ifdef IncludeStress?>
+                    <Directory Id="StressToolsDirectory" Name="stress" />
+                    <Directory Id="StressLabDirectory" Name="stresslab" />
+                    <Directory Id="MemtestVulkanDirectory" Name="memtest-vulkan" />
+                    <?endif?>
                     <?ifdef IncludePresentMon?>
                     <Directory Id="PresentMonDirectory" Name="presentmon" />
                     <?endif?>
@@ -54,9 +62,13 @@
                         <Component Id="QueryAvailablePatches" Guid="*"><File Source="$(var.Payload)\scripts\patch\query-available.ps1" /></Component>
                         <Component Id="BackupPatchCache" Guid="*"><File Source="$(var.Payload)\scripts\patch\backup-cache.ps1" /></Component>
                         <Component Id="QueryInstalledPatches" Guid="*"><File Source="$(var.Payload)\scripts\patch\query-installed.ps1" /></Component>
+                        <Component Id="OfflineQueue" Guid="*"><File Source="$(var.Payload)\scripts\patch\offline-queue.ps1" /></Component>
                         <Component Id="PatchIdentity" Guid="*"><File Source="$(var.Payload)\scripts\patch\patch-identity.ps1" /></Component>
                     </Directory>
                     <Directory Id="HealthScripts" Name="health" />
+                    <?ifdef IncludeStress?>
+                    <Directory Id="StressScripts" Name="stress" />
+                    <?endif?>
                     <Directory Id="Common" Name="common">
                         <Component Id="Logger" Guid="*">
                             <File Source="$(var.Payload)\scripts\common\logger.ps1" />
@@ -116,6 +128,15 @@
         <StandardDirectory Id="ProgramMenuFolder" />
         <Feature Id="MaintenanceTool" Title="ADLINK Maintenance Tool" Level="1">
             <ComponentRef Id="Application" />
+            <?ifdef IncludeCli?>
+            <ComponentRef Id="Cli" />
+            <?endif?>
+            <?ifdef IncludeStress?>
+            <ComponentGroupRef Id="StressTools" />
+            <ComponentGroupRef Id="StressLabTools" />
+            <ComponentGroupRef Id="MemtestVulkanTools" />
+            <ComponentGroupRef Id="StressEventScripts" />
+            <?endif?>
             <ComponentGroupRef Id="FixedWebView2" />
             <ComponentRef Id="ToolsManifest" />
             <ComponentGroupRef Id="Smartmontools" />
@@ -151,6 +172,7 @@
             <ComponentRef Id="QueryAvailablePatches" />
             <ComponentRef Id="QueryInstalledPatches" />
             <ComponentRef Id="BackupPatchCache" />
+            <ComponentRef Id="OfflineQueue" />
             <ComponentRef Id="PatchIdentity" />
             <ComponentRef Id="Logger" />
             <ComponentRef Id="AdminCheck" />
@@ -179,6 +201,20 @@
         <?ifdef IncludePresentMon?>
         <ComponentGroup Id="PresentMonPlugin" Directory="PresentMonDirectory">
             <Files Include="$(var.ToolsPayload)\presentmon\*" />
+        </ComponentGroup>
+        <?endif?>
+        <?ifdef IncludeStress?>
+        <ComponentGroup Id="StressTools" Directory="StressToolsDirectory">
+            <Files Include="$(var.ToolsPayload)\stress\*" />
+        </ComponentGroup>
+        <ComponentGroup Id="StressLabTools" Directory="StressLabDirectory">
+            <Files Include="$(var.ToolsPayload)\stresslab\**" />
+        </ComponentGroup>
+        <ComponentGroup Id="MemtestVulkanTools" Directory="MemtestVulkanDirectory">
+            <Files Include="$(var.ToolsPayload)\memtest-vulkan\**" />
+        </ComponentGroup>
+        <ComponentGroup Id="StressEventScripts" Directory="StressScripts">
+            <Files Include="$(var.Payload)\scripts\stress\*.ps1" />
         </ComponentGroup>
         <?endif?>
         <ComponentGroup Id="HealthChecks" Directory="HealthScripts">

@@ -1,6 +1,6 @@
 # 可选的 PresentMon 帧率采集
 
-系统监测使用 Intel PresentMon 2.3.1 x64 控制台版本。上游文件名、固定下载地址与 SHA-256 见 [`tools/manifest.json`](../manifest.json)，MIT 许可见 `LICENSE.txt`。发布包分发可执行文件时需随附该许可证。开发机可校验官方文件后将它保存为 `tools/presentmon/PresentMon.exe`。当前固定资产仅提供 x64。
+系统监测使用 Intel PresentMon 2.3.1 x64 控制台版本。上游文件名、固定下载地址与 SHA-256 见 [`tools/manifest.json`](../manifest.json)，MIT 许可见 `LICENSE.txt`。发布包分发可执行文件时需随附该许可证。仓库的 `tools/presentmon/PresentMon.exe` 保存该固定版本，一键 x64 构建会将它和许可证一起打包。当前固定资产仅提供 x64。
 
 启动系统监测后可选择跟踪前台程序或指定 PID。Windows ETW 权限由当前账户决定。采集器使用随机且独立的会话名，关闭时按该会话名清理。采集参数已经通过该版本 `--help` 验证。
 

@@ -1,9 +1,15 @@
 # 压力测试辅助程序
 
-验证输入来自 SourceForge 的 StressLab v13.4 发布包。[`tools/manifest.json`](../manifest.json) 固定本次核对的原始文件指纹。辅助程序的短测日志在 `tests/stress/fixtures/`，测试可在隔离目录使用已提取的三个原始文件复查指纹和协议证据。
+使用 .NET 10 SDK 从仓库根目录构建 x64 单文件控制器。`-OutputDirectory` 可指定输出目录，默认生成 `backend/target/stress-win-x64/adlink-stress.exe`。`installer/build-release.ps1` 会在同时生成 Portable 和 MSI 时自动执行此步骤。
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/stress/verify-plugins.ps1 -PluginDirectory backend/target/stress-validation-v13.4
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\installer\build-stress.ps1
+```
+
+仓库提供从 StressLab v13.4 发布包提取的三个固定 x64 文件及其许可证。原始版本、文件路径和 SHA-256 见 [工具清单](../manifest.json)。辅助程序的短测日志在 `tests/stress/fixtures/`。
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\stress\verify-plugins.ps1
 ```
 
 | 组件 | 已验证 | 接入事项 |

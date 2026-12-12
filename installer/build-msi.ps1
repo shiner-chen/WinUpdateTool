@@ -1,15 +1,20 @@
 ﻿#Requires -Version 5.1
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName='RuntimeRoot')]
 param(
     [ValidateSet('arm64', 'x64')]
     [string[]]$Architecture = @('arm64', 'x64'),
     [string]$Wix = 'wix.exe',
-    [Parameter(Mandatory=$true)]
+    [Parameter(Mandatory=$true, ParameterSetName='RuntimeRoot')]
     [string]$WebView2Root,
+    [Parameter(Mandatory=$true, ParameterSetName='RuntimeDirectory')]
+    [string]$WebView2Directory,
     [string]$OutputDirectory = (Join-Path $PSScriptRoot '..\dist'),
     [switch]$Offline,
     [string]$SensorsDirectory,
     [string]$Arm64SensorsDirectory,
+    [switch]$SkipBuild,
+    [switch]$IncludeCli,
+    [string]$StressController,
     [string]$PresentMonExecutable
 )
 
@@ -17,7 +22,12 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $wixPath = (Get-Command $Wix -CommandType Application).Source
-$runtimeRoot = (Resolve-Path -LiteralPath $WebView2Root).ProviderPath
+if ($WebView2Directory) {
+    if ($Architecture.Count -ne 1) { throw '-WebView2Directory requires a single -Architecture.' }
+    $WebView2Directory = (Resolve-Path -LiteralPath $WebView2Directory).ProviderPath
+} else {
+    $runtimeRoot = (Resolve-Path -LiteralPath $WebView2Root).ProviderPath
+}
 $repo = Split-Path -Parent $PSScriptRoot
 $backend = Join-Path $repo 'backend'
 $manifest = Get-Content -LiteralPath (Join-Path $backend 'Cargo.toml') -Raw
@@ -26,7 +36,8 @@ if (-not $version) { throw 'Cargo.toml must define a three-part MSI product vers
 $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\') + '\'
 $workspace = Join-Path $tempRoot ('adlink-msi-' + [guid]::NewGuid().ToString('N'))
 $targets = @{ arm64 = 'aarch64-pc-windows-msvc'; x64 = 'x86_64-pc-windows-msvc' }
-$backendTarget = Join-Path $workspace 'target'
+$backendTarget = if ($SkipBuild) { Join-Path $backend 'target' } else { Join-Path $workspace 'target' }
+if ($StressController -and 'x64' -notin $Architecture) { throw '-StressController requires an x64 MSI.' }
 New-Item -ItemType Directory -Path $workspace, $OutputDirectory -Force | Out-Null
 try {
     $source = Join-Path $workspace 'MaintenanceTool.wxs'
@@ -49,16 +60,18 @@ try {
     }
     Copy-Item -LiteralPath (Join-Path $repo '支持产品.psd1') -Destination $payload
 
-    Push-Location -LiteralPath (Join-Path $repo 'frontend')
-    try {
-        $npmArgs = @('ci', '--no-audit', '--no-fund')
-        if ($Offline) { $npmArgs += '--offline' }
-        & npm.cmd @npmArgs
-        if ($LASTEXITCODE -ne 0) { throw 'npm ci failed. Prepare the frontend dependency cache when building offline.' }
-        & npm.cmd run build
-        if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed.' }
+    if (!$SkipBuild) {
+        Push-Location -LiteralPath (Join-Path $repo 'frontend')
+        try {
+            $npmArgs = @('ci', '--no-audit', '--no-fund')
+            if ($Offline) { $npmArgs += '--offline' }
+            & npm.cmd @npmArgs | Out-Host
+            if ($LASTEXITCODE -ne 0) { throw 'npm ci failed. Prepare the frontend dependency cache when building offline.' }
+            & npm.cmd run build -- --configLoader runner | Out-Host
+            if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed.' }
+        }
+        finally { Pop-Location }
     }
-    finally { Pop-Location }
 
     foreach ($arch in $Architecture) {
         $target = $targets[$arch]
@@ -73,30 +86,41 @@ try {
             }
         }
         $archTools = Join-Path $workspace "tools-$arch"
-        Copy-ToolsPayload -ToolsRoot (Join-Path $repo 'tools') -Target "win-$arch" -Destination $archTools -Inputs $toolInputs
-        $runtime = Join-Path $runtimeRoot $arch
-        $runtimeExe = Join-Path $runtime 'msedgewebview2.exe'
-        if (-not (Test-Path -LiteralPath $runtimeExe -PathType Leaf)) {
-            throw "Extract the fixed WebView2 runtime for $arch into $runtime."
+        $toolsRoot = Join-Path $repo 'tools'
+        $includeStress = $arch -eq 'x64' -and $StressController
+        if ($includeStress) {
+            Copy-StressToolsPayload -ToolsRoot $toolsRoot -Destination $archTools -Inputs $toolInputs -Controller $StressController
+        } else {
+            Copy-ToolsPayload -ToolsRoot $toolsRoot -Target "win-$arch" -Destination $archTools -Inputs $toolInputs
         }
-        Push-Location -LiteralPath $backend
-        try {
-            $cargoArgs = @('build', '--release', '--locked', '--features', 'desktop', '--target', $target, '--target-dir', $backendTarget)
-            if ($Offline) { $cargoArgs += '--offline' }
-            & cargo @cargoArgs
-            if ($LASTEXITCODE -ne 0) { throw "Cargo build failed for $target ($LASTEXITCODE)." }
-        }
-        finally {
-            Pop-Location
+        $runtime = if ($WebView2Directory) { $WebView2Directory } else { Join-Path $runtimeRoot $arch }
+        Assert-WebView2Payload -Directory $runtime -Architecture $arch
+        if (!$SkipBuild) {
+            Push-Location -LiteralPath $backend
+            try {
+                $features = if ($IncludeCli) { 'desktop,cli' } else { 'desktop' }
+                $cargoArgs = @('build', '--release', '--locked', '--features', $features, '--target', $target, '--target-dir', $backendTarget)
+                if ($Offline) { $cargoArgs += '--offline' }
+                & cargo @cargoArgs | Out-Host
+                if ($LASTEXITCODE -ne 0) { throw "Cargo build failed for $target ($LASTEXITCODE)." }
+            } finally { Pop-Location }
         }
 
-        $binary = Join-Path $backendTarget "$target\release\adlink-maintenance-tool.exe"
-        Copy-Item -LiteralPath $binary -Destination $payload -Force
+        $release = Join-Path $backendTarget "$target\release"
+        $executables = @('adlink-maintenance-tool.exe')
+        if ($IncludeCli) { $executables += 'adlinkctl.exe' }
+        foreach ($file in $executables) {
+            $binary = Join-Path $release $file
+            Assert-PortableExecutableArchitecture -Executable $binary -Architecture $arch
+            Copy-Item -LiteralPath $binary -Destination $payload -Force
+        }
         $name = 'AdlinkMaintenanceTool_v{0}_{1}.msi' -f $version, $arch
         $msi = Join-Path $workspace $name
         Push-Location -LiteralPath $workspace
         try {
             $wixArgs = @('build','-arch',$arch,'-d',"ProductVersion=$version",'-d',"Payload=$payload",'-d',"ToolsPayload=$archTools",'-bindpath',"WebView2=$runtime",'-pdbtype','none','-o',$msi)
+            if ($IncludeCli) { $wixArgs += @('-d','IncludeCli=1') }
+            if ($includeStress) { $wixArgs += @('-d','IncludeStress=1') }
             if ($toolInputs.ContainsKey('presentmon')) { $wixArgs += @('-d','IncludePresentMon=1') }
             if ($archSensors) {
                 $wixArgs += @('-d',"Sensors=$archSensors")
@@ -104,7 +128,7 @@ try {
                     $wixArgs += @('-d','IncludePawnIO=1')
                 }
             }
-            & $wixPath @wixArgs $source
+            & $wixPath @wixArgs $source | Out-Host
             if ($LASTEXITCODE -ne 0) { throw "WiX build failed for $arch ($LASTEXITCODE)." }
         }
         finally {

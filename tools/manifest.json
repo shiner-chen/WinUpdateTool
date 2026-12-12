@@ -123,6 +123,14 @@
               "path": "stresslab/win-x64/stresslab-engine.exe",
               "sha256": "8BCBF95336242C169D27FCC3D56B43C407A6997C1E144A8C6B946693C3F3C2C6",
               "input": true
+            },
+            {
+              "path": "stresslab/LICENSE",
+              "sha256": "65E44A42F615F66C46EAC136EA22A5B14A5C8C3EA2D6315B5A01C5E6F5FA5170"
+            },
+            {
+              "path": "stresslab/THIRD_PARTY_LICENSES",
+              "sha256": "81AD4413B478C8A298BBC84D3B0CF9B2422119F9FFEFD17C53AB06257ABE0536"
             }
           ]
         }

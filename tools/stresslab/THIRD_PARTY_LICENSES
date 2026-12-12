@@ -1,0 +1,218 @@
+THIRD-PARTY SOFTWARE NOTICES
+=============================
+
+StressLab incorporates or depends on the following open source projects.
+Their respective licenses are reproduced below.
+
+
+────────────────────────────────────────────────────────────────
+LibreHardwareMonitorLib
+────────────────────────────────────────────────────────────────
+Source:  https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
+License: Mozilla Public License 2.0 (MPL-2.0)
+Usage:   Hardware temperature sensor access, bundled inside the
+         compiled C# helper (lhm_reader.exe).
+         Starting with LHM v0.9.5, hardware access goes through the
+         signed PawnIO driver instead of the legacy WinRing0 driver.
+
+  This Source Code Form is subject to the terms of the Mozilla Public
+  License, v. 2.0. If a copy of the MPL was not distributed with this
+  file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+  LibreHardwareMonitorLib.dll is distributed unmodified. If you modify
+  the DLL source, those modifications must be made available under MPL 2.0.
+  StressLab's own source code is not subject to MPL 2.0.
+
+
+────────────────────────────────────────────────────────────────
+PawnIO
+────────────────────────────────────────────────────────────────
+Source:  https://github.com/namazso/PawnIO
+Setup:   https://github.com/namazso/PawnIO.Setup
+Website: https://pawnio.eu
+License: MIT License
+Author:  namazso
+Usage:   Signed Windows kernel-mode driver providing hardware access for
+         LibreHardwareMonitor v0.9.5+. Replaces the legacy WinRing0 driver
+         that was flagged by Windows Defender. Installed silently via the
+         official PawnIO_setup.exe with -install -silent flags.
+         The driver and its installer are signed by Microsoft.
+
+  Copyright (c) 2023-2024 namazso
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included
+  in all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+
+
+────────────────────────────────────────────────────────────────
+memtest_vulkan
+────────────────────────────────────────────────────────────────
+Source:  https://github.com/GpuZelenograd/memtest_vulkan
+License: zlib License
+Author:  GpuZelenograd (GPU repair shop, Zelenograd, Russia)
+Usage:   Bundled (or auto-downloaded) executable for VRAM error detection via
+         Vulkan compute shaders. Runs as a subprocess.
+
+  Copyright (c) 2023 GpuZelenograd
+
+  This software is provided 'as-is', without any express or implied
+  warranty.  In no event will the authors be held liable for any damages
+  arising from the use of this software.
+
+  Permission is granted to anyone to use this software for any purpose,
+  including commercial applications, and to alter it and redistribute it
+  freely, subject to the following restrictions:
+
+  1. The origin of this software must not be misrepresented; you must not
+     claim that you wrote the original software. If you use this software
+     in a product, an acknowledgment in the product documentation would be
+     appreciated but is not required.
+  2. Altered source versions must be plainly marked as such, and must not be
+     misrepresented as being the original software.
+  3. This notice may not be removed or altered from any source distribution.
+
+
+────────────────────────────────────────────────────────────────
+psutil
+────────────────────────────────────────────────────────────────
+Source:  https://github.com/giampaolo/psutil
+License: BSD 3-Clause
+Author:  Giampaolo Rodola
+
+  Copyright (c) 2009, Jay Loden, Dave Daeschler, Giampaolo Rodola.
+  All rights reserved.
+
+  Redistribution and use in source and binary forms, with or without
+  modification, are permitted provided that the following conditions are met:
+  1. Redistributions of source code must retain the above copyright notice,
+     this list of conditions and the following disclaimer.
+  2. Redistributions in binary form must reproduce the above copyright notice,
+     this list of conditions and the following disclaimer in the documentation
+     and/or other materials provided with the distribution.
+  3. Neither the name of the copyright holder nor the names of its contributors
+     may be used to endorse or promote products derived from this software
+     without specific prior written permission.
+
+  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+  AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+  IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+  ARE DISCLAIMED.
+
+
+────────────────────────────────────────────────────────────────
+moderngl
+────────────────────────────────────────────────────────────────
+Source:  https://github.com/moderngl/moderngl
+License: MIT
+Author:  Szabolcs Dombi
+Usage:   OpenGL context and shader rendering for GPU stress test.
+
+  Copyright (c) 2017-2024 Szabolcs Dombi
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files, to deal in the
+  Software without restriction. See full MIT text in moderngl repository.
+
+
+────────────────────────────────────────────────────────────────
+glcontext
+────────────────────────────────────────────────────────────────
+Source:  https://github.com/moderngl/glcontext
+License: MIT
+Author:  Szabolcs Dombi
+Usage:   OpenGL context creation backend for moderngl.
+
+
+────────────────────────────────────────────────────────────────
+WMI (Python)
+────────────────────────────────────────────────────────────────
+Source:  https://github.com/tjguk/wmi
+License: MIT
+Author:  Tim Golden
+
+
+────────────────────────────────────────────────────────────────
+pywin32
+────────────────────────────────────────────────────────────────
+Source:  https://github.com/mhammond/pywin32
+License: Python Software Foundation License (PSF-2.0)
+Author:  Mark Hammond
+
+
+────────────────────────────────────────────────────────────────
+HidSharp
+────────────────────────────────────────────────────────────────
+Source:  https://www.zer7.com/software/hidsharp
+License: Apache License 2.0
+Usage:   Bundled DLL used by LibreHardwareMonitorLib for
+         USB HID device communication. Bundled with LHM in lhm_reader.exe.
+
+────────────────────────────────────────────────────────────────
+PresentMon
+────────────────────────────────────────────────────────────────
+Source:  https://github.com/GameTechDev/PresentMon
+License: MIT License
+Author:  Intel Corporation
+Usage:   Bundled console tool (PresentMon-2.3.1-x64.exe) for FPS and
+         frame-time capture via Event Tracing for Windows.
+
+────────────────────────────────────────────────────────────────
+pywebview
+────────────────────────────────────────────────────────────────
+Source:  https://github.com/r0x0r/pywebview
+License: BSD 3-Clause
+Author:  Roman Sirokov
+Usage:   Window host for the new interface (the default), using the
+         Microsoft Edge WebView2 runtime.
+
+────────────────────────────────────────────────────────────────
+pythonnet / clr_loader
+────────────────────────────────────────────────────────────────
+Source:  https://github.com/pythonnet/pythonnet
+License: MIT
+Usage:   .NET bridge pywebview uses for its WebView2 backend on Windows.
+
+────────────────────────────────────────────────────────────────
+Microsoft Edge WebView2 SDK
+────────────────────────────────────────────────────────────────
+Source:  https://www.nuget.org/packages/Microsoft.Web.WebView2
+License: Microsoft WebView2 SDK license (redistributable)
+Usage:   WebView2 loader and WinForms control DLLs shipped inside pywebview.
+
+────────────────────────────────────────────────────────────────
+Bottle
+────────────────────────────────────────────────────────────────
+Source:  https://github.com/bottlepy/bottle
+License: MIT
+Author:  Marcel Hellkamp
+Usage:   Local file server pywebview uses to serve the interface.
+
+────────────────────────────────────────────────────────────────
+NumPy
+────────────────────────────────────────────────────────────────
+Source:  https://github.com/numpy/numpy
+License: BSD 3-Clause
+Usage:   FPU/vector workload when the native engine is unavailable.
+
+────────────────────────────────────────────────────────────────
+Geist and Geist Mono fonts
+────────────────────────────────────────────────────────────────
+Source:  https://github.com/vercel/geist-font
+License: SIL Open Font License 1.1 (see webui/static/fonts/OFL-Geist.txt)
+Author:  Vercel
+Usage:   Typefaces of the new interface, bundled so it renders offline.
+
+────────────────────────────────────────────────────────────────
+Rust standard library and windows-sys
+────────────────────────────────────────────────────────────────
+Source:  https://github.com/rust-lang/rust, https://github.com/microsoft/windows-rs
+License: MIT or Apache License 2.0
+Usage:   Compiled into stresslab-engine.exe (the native stress engine).

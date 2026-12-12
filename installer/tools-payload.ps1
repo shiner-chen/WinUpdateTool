@@ -33,7 +33,7 @@ function Copy-ToolsPayload {
             }
             if ($files.ContainsKey($relative)) { throw "Duplicate tool file: $relative" }
             $source = Join-Path $ToolsRoot $relative
-            if ($file.PSObject.Properties['input'] -and $file.input) {
+            if ($file.PSObject.Properties['input'] -and $file.input -and $Inputs.ContainsKey($component.id)) {
                 $source = $Inputs[$component.id]
                 $usedInputs[$component.id] = $true
             }
@@ -85,4 +85,42 @@ function Assert-PortableExecutableArchitecture {
             throw "Expected a Windows $Architecture executable: $executable"
         }
     } finally { $reader.Dispose() }
+}
+
+function Copy-StressToolsPayload {
+    param(
+        [string]$ToolsRoot,
+        [string]$Destination,
+        [hashtable]$Inputs,
+        [string]$Controller,
+        [string]$PluginDirectory,
+        [string]$LicenseDirectory
+    )
+
+    $components = 'stresslab-engine', 'gpu-power-helper', 'memtest-vulkan'
+    Assert-PortableExecutableArchitecture -Executable $Controller -Architecture x64
+    if ($PluginDirectory) {
+        $Inputs['stresslab-engine'] = Join-Path $PluginDirectory 'stresslab-engine.exe'
+        $Inputs['gpu-power-helper'] = Join-Path $PluginDirectory 'gpu_power_helper.exe'
+        $Inputs['memtest-vulkan'] = Join-Path $PluginDirectory 'memtest_vulkan_v0.5.0.exe'
+    }
+    if ($LicenseDirectory) {
+        foreach ($notice in 'LICENSE', 'THIRD_PARTY_LICENSES') {
+            $provided = Get-FileHash -LiteralPath (Join-Path $LicenseDirectory $notice)
+            $vendored = Get-FileHash -LiteralPath (Join-Path $ToolsRoot "stresslab/$notice")
+            if ($provided.Hash -ne $vendored.Hash) { throw "Unexpected StressLab license file: $($provided.Path)" }
+        }
+    }
+    Copy-ToolsPayload -ToolsRoot $ToolsRoot -Target win-x64 -Destination $Destination -Inputs $Inputs -ValidationComponents $components
+    $stressDirectory = New-Item -ItemType Directory -Path (Join-Path $Destination 'stress')
+    Copy-Item -LiteralPath $Controller -Destination (Join-Path $stressDirectory.FullName 'adlink-stress.exe')
+}
+
+function Assert-WebView2Payload {
+    param([string]$Directory, [ValidateSet('x64','arm64')][string]$Architecture)
+
+    if (!(Test-Path -LiteralPath (Join-Path $Directory 'msedge.dll') -PathType Leaf)) {
+        throw "WebView2 runtime is missing msedge.dll in $Directory. Extract the Fixed Version CAB for $Architecture."
+    }
+    Assert-PortableExecutableArchitecture -Executable (Join-Path $Directory 'msedgewebview2.exe') -Architecture $Architecture
 }

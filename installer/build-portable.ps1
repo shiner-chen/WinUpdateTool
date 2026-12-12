@@ -23,9 +23,9 @@ $target = 'x86_64-pc-windows-msvc'
 $targetDirectory = Join-Path $backend 'target'
 $release = Join-Path $targetDirectory "$target\release"
 $name = 'AdlinkMaintenanceTool-Portable-x64.zip'
-$stressPreview = $StressController -or $StressPluginDirectory -or $StressLicenseDirectory
-if ($stressPreview -and (!$StressController -or !$StressPluginDirectory -or !$StressLicenseDirectory)) {
-    throw 'The stress preview requires -StressController, -StressPluginDirectory and -StressLicenseDirectory.'
+$stressPreview = [bool]$StressController
+if (($StressPluginDirectory -or $StressLicenseDirectory) -and !$stressPreview) {
+    throw 'Stress plugin and license overrides require -StressController.'
 }
 
 if ($TrimWebView2Locales -and !$WebView2Directory) {
@@ -34,11 +34,7 @@ if ($TrimWebView2Locales -and !$WebView2Directory) {
 . (Join-Path $PSScriptRoot 'tools-payload.ps1')
 if ($WebView2Directory) {
     $runtimeRoot = Get-Item -LiteralPath $WebView2Directory
-    if (!$runtimeRoot.PSIsContainer) { throw 'WebView2 input must be an extracted runtime directory.' }
-    Assert-PortableExecutableArchitecture -Executable (Join-Path $runtimeRoot.FullName 'msedgewebview2.exe') -Architecture 'x64'
-    if (!(Test-Path -LiteralPath (Join-Path $runtimeRoot.FullName 'msedge.dll') -PathType Leaf)) {
-        throw 'WebView2 runtime is missing msedge.dll.'
-    }
+    Assert-WebView2Payload -Directory $runtimeRoot.FullName -Architecture x64
     if ($TrimWebView2Locales) {
         $localeSource = Join-Path $runtimeRoot.FullName 'Locales'
         $localeNames = 'en-US', 'en-GB', 'zh-CN', 'zh-TW'
@@ -55,9 +51,9 @@ if (!$SkipBuild) {
     try {
         $npmArgs = @('ci', '--no-audit', '--no-fund')
         if ($Offline) { $npmArgs += '--offline' }
-        & npm.cmd @npmArgs
+        & npm.cmd @npmArgs | Out-Host
         if ($LASTEXITCODE -ne 0) { throw "npm ci failed ($LASTEXITCODE)." }
-        & npm.cmd run build -- --configLoader runner
+        & npm.cmd run build -- --configLoader runner | Out-Host
         if ($LASTEXITCODE -ne 0) { throw "Frontend build failed ($LASTEXITCODE)." }
     } finally { Pop-Location }
 
@@ -68,7 +64,7 @@ if (!$SkipBuild) {
         $previousCargoBuildDir = $env:CARGO_BUILD_BUILD_DIR
         try {
             $env:CARGO_BUILD_BUILD_DIR = Join-Path $targetDirectory 'cargo-build'
-            & cargo @cargoArgs
+            & cargo @cargoArgs | Out-Host
         } finally { $env:CARGO_BUILD_BUILD_DIR = $previousCargoBuildDir }
         if ($LASTEXITCODE -ne 0) { throw "Cargo build failed ($LASTEXITCODE)." }
     } finally { Pop-Location }
@@ -108,22 +104,12 @@ try {
         $toolInputs['presentmon'] = $PresentMonExecutable
     }
     $toolsTarget = Join-Path $payload 'tools'
-    $validation = @()
+    $toolsRoot = Join-Path $repo 'tools'
     if ($stressPreview) {
-        $validation = @('stresslab-engine', 'gpu-power-helper', 'memtest-vulkan')
-        $toolInputs['stresslab-engine'] = Join-Path $StressPluginDirectory 'stresslab-engine.exe'
-        $toolInputs['gpu-power-helper'] = Join-Path $StressPluginDirectory 'gpu_power_helper.exe'
-        $toolInputs['memtest-vulkan'] = Join-Path $StressPluginDirectory 'memtest_vulkan_v0.5.0.exe'
-    }
-    Copy-ToolsPayload -ToolsRoot (Join-Path $repo 'tools') -Target 'win-x64' -Destination $toolsTarget -Inputs $toolInputs -ValidationComponents $validation
-    if ($stressPreview) {
-        Assert-PortableExecutableArchitecture -Executable $StressController -Architecture 'x64'
-        $stressTarget = Join-Path $toolsTarget 'stress'
-        New-Item -ItemType Directory -Path $stressTarget | Out-Null
-        Copy-Item -LiteralPath $StressController -Destination (Join-Path $stressTarget 'adlink-stress.exe')
-        foreach ($notice in 'LICENSE', 'THIRD_PARTY_LICENSES') {
-            Copy-Item -LiteralPath (Join-Path $StressLicenseDirectory $notice) -Destination (Join-Path $toolsTarget 'stresslab')
-        }
+        Copy-StressToolsPayload -ToolsRoot $toolsRoot -Destination $toolsTarget -Inputs $toolInputs `
+            -Controller $StressController -PluginDirectory $StressPluginDirectory -LicenseDirectory $StressLicenseDirectory
+    } else {
+        Copy-ToolsPayload -ToolsRoot $toolsRoot -Target win-x64 -Destination $toolsTarget -Inputs $toolInputs
     }
     if ($SensorsDirectory) {
         Assert-SensorPayloadArchitecture -Directory $SensorsDirectory -Architecture 'x64'
